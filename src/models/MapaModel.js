@@ -511,7 +511,7 @@ class MapaModel {
      */
     static async actualizarRelacionesAutomaticas() {
         try {
-            // Buscar req. clientes con reventa "Si" y sponsor (cf_92) mapeado
+            // Req. clientes con reventa "Si" y Proyecto Original (cf_92 ← CF 100) mapeado
             // El sponsor puede ser el código del proyecto (identifier) o el cliente de redmine_funcionalidades
             const queryReqClientes = `
                 SELECT DISTINCT

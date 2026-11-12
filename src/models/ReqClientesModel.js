@@ -219,7 +219,8 @@ class ReqClientesModel {
     }
 
     /**
-     * Obtener requerimientos de clientes por sponsor (cf_92)
+     * Obtener requerimientos de clientes por Proyecto Original / sponsor
+     * (columna cf_92: identifier del CF 100, o legacy CF 92)
      * @param {string} sponsor - Código del proyecto (sponsor)
      * @returns {Promise<Array>} - Array de requerimientos de clientes
      */
