@@ -726,7 +726,7 @@ class MapaClientes {
             'productivo',
             'interesado',
             'rechazado',
-            'en desarrollo',
+            'En desarrollo',
             'Propuesta enviada'
         ];
     }
@@ -778,7 +778,7 @@ class MapaClientes {
             textoMostrar = 'Propuesta<br>enviada';
             cell.innerHTML = textoMostrar;
             return;
-        } else if (estado === 'en desarrollo') {
+        } else if (estado === 'En desarrollo') {
             textoMostrar = 'En desarrollo';
         } else {
             textoMostrar = estado.charAt(0).toUpperCase() + estado.slice(1);
@@ -789,10 +789,10 @@ class MapaClientes {
     }
     
     getClaseEstado(estado) {
-        // Mapear estados en minúsculas (como vienen de la BD) a clases CSS
+        // Mapear estados (como vienen de la BD; «En desarrollo» con mayúscula, igual que Redmine) a clases CSS
         const map = {
             'productivo': 'estado-implementado',
-            'en desarrollo': 'estado-desarrollo',
+            'En desarrollo': 'estado-desarrollo',
             'interesado': 'estado-planificado',
             'rechazado': 'estado-cancelado',
             'Propuesta enviada': 'estado-planificado'

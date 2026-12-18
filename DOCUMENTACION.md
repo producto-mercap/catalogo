@@ -530,7 +530,7 @@ GET https://redmine.mercap.net/projects.json?limit=100&offset=0&cf_19=Unitrade&c
 - `updated_at` (TIMESTAMP) - Fecha de última actualización
 
 **Operaciones**:
-- **INSERT**: Automático en sincronización (solo `redmine_id` y `titulo_personalizado` inicial)
+- **INSERT**: Automático en sincronización y en el alta desde Redmine (`POST /api/servicio/funcionalidades`), solo `redmine_id` y `titulo_personalizado` inicial
 - **UPDATE**: Solo campos editables (`descripcion`, `seccion`, `monto`, `titulo_personalizado`)
 - **SELECT**: Desde vista `v_funcionalidades_completas`
 
@@ -1004,7 +1004,7 @@ PUT /api/funcionalidades/:id
 
 ### API para otros sistemas
 
-Rutas de solo lectura para servidores que consumen datos del catálogo (hoy, proffer). No usan el login con JWT: se autentican con una clave de servicio en el header `X-Catalogo-Service-Key`, que tiene que coincidir con `CATALOGO_SERVICE_KEY`. Si esa variable no está configurada (o tiene menos de 32 caracteres), las rutas responden `503` y quedan apagadas.
+Rutas para servidores que consumen o alimentan el catálogo: proffer lee los interesados y Redmine da de alta funcionalidades. No usan el login con JWT: se autentican con una clave de servicio en el header `X-Catalogo-Service-Key`, que tiene que coincidir con `CATALOGO_SERVICE_KEY`. Si esa variable no está configurada (o tiene menos de 32 caracteres), las rutas responden `503` y quedan apagadas.
 
 #### Clientes interesados en una funcionalidad
 ```
@@ -1024,6 +1024,36 @@ X-Catalogo-Service-Key: <clave de servicio>
 
 - Sin interesados, `clientes` es una lista vacía.
 - `400` si el identifier no tiene el formato de Redmine; `401` si falta la clave o no coincide; `503` si la clave no está configurada.
+
+#### Alta de funcionalidad desde Redmine
+```
+POST /api/servicio/funcionalidades
+X-Catalogo-Service-Key: <clave de servicio>
+```
+
+Recibe el evento `CatalogFeatureRegistered` que Redmine emite cuando nace un proyecto Unitrade de Proyectos Externos sin reventa, y da de alta la funcionalidad en el listado:
+
+```json
+{
+  "type": "CatalogFeatureRegistered",
+  "occurredAt": "2026-12-18T15:00:00Z",
+  "funcionalidadRedmineId": "ut-bancor-ext-123",
+  "titulo": "UT Bancor | Nombre del epic",
+  "clienteCf": "Bancor",
+  "clienteRedmineHint": "UT Bancor",
+  "esReventaCatalogo": "No"
+}
+```
+
+- Guarda en `redmine_funcionalidades`: `redmine_id` ← `funcionalidadRedmineId`, `titulo`, `cliente` ← `clienteRedmineHint` (o `clienteCf`), `reventa` ← `esReventaCatalogo`, `fecha_creacion` ← `occurredAt`. Crea la fila de `funcionalidades` con el título como título personalizado.
+- Es idempotente por `funcionalidadRedmineId`: si el evento llega de nuevo, actualiza título, cliente y reventa (un cliente o reventa vacíos no borran los que había), conserva la fecha de creación y las horas, y no toca descripción, sección, monto ni título personalizado.
+- No escribe celdas de la matriz.
+- Responde `200 { "success": true, "redmine_id": "...", "created": true }`; `created` es `false` si la funcionalidad ya existía.
+- `400` si el tipo de evento no es `CatalogFeatureRegistered` o si faltan el identifier o el título; `401` y `503` como en la ruta anterior.
+
+#### Estado «En desarrollo»
+
+Desde esta versión el estado comercial se guarda como `En desarrollo`, con mayúscula, igual que lo envía Redmine. `PUT /mapa/estado/...` sigue aceptando `en desarrollo` y lo guarda con mayúscula. Al desplegar hay que correr una vez [`sql/2026-12-18-en-desarrollo-con-mayuscula.sql`](sql/2026-12-18-en-desarrollo-con-mayuscula.sql), que convierte las filas viejas; si no, se ven sin color en la matriz y no cuentan en el gráfico de estados.
 
 ---
 

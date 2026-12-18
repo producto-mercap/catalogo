@@ -248,7 +248,7 @@ El menú lateral (`sidebar`) tiene estos accesos:
 ```
 
 - **Estados válidos**:
-  - `productivo`, `interesado`, `rechazado`, `en desarrollo`, `Propuesta enviada`
+  - `productivo`, `interesado`, `rechazado`, `En desarrollo`, `Propuesta enviada`
 - **Eliminar relación** (limpiar):
   - Enviar `estado_comercial: null` o `""` → el backend elimina la relación.
 
