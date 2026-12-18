@@ -292,6 +292,22 @@ class MapaModel {
     }
 
     /**
+     * Clientes con estado comercial «interesado» en una funcionalidad, para otros sistemas.
+     * Solo id y nombre: es lo que se necesita para sugerir un precio y no expone el resto del mapa.
+     */
+    static async obtenerClientesInteresados(redmine_id) {
+        const query = `
+            SELECT c.id, c.nombre
+            FROM clientes c
+            INNER JOIN cliente_funcionalidad cf ON c.id = cf.cliente_id
+            WHERE cf.funcionalidad_id = $1 AND cf.estado_comercial = 'interesado'
+            ORDER BY c.nombre
+        `;
+        const result = await pool.query(query, [redmine_id]);
+        return result.rows;
+    }
+
+    /**
      * Actualizar versión de una relación cliente-funcionalidad (productivo en)
      * Si la relación no existe, la crea con estado_comercial actual (o NULL)
      */

@@ -1002,6 +1002,29 @@ PUT /api/funcionalidades/:id
 }
 ```
 
+### API para otros sistemas
+
+Rutas de solo lectura para servidores que consumen datos del catálogo (hoy, proffer). No usan el login con JWT: se autentican con una clave de servicio en el header `X-Catalogo-Service-Key`, que tiene que coincidir con `CATALOGO_SERVICE_KEY`. Si esa variable no está configurada (o tiene menos de 32 caracteres), las rutas responden `503` y quedan apagadas.
+
+#### Clientes interesados en una funcionalidad
+```
+GET /api/servicio/funcionalidades/:identifier/interesados
+X-Catalogo-Service-Key: <clave de servicio>
+```
+
+`:identifier` es el identifier del proyecto de Redmine de la funcionalidad, el mismo valor que guarda el campo «Proyecto Original» (CF 100) de una reventa. Devuelve los clientes del mapa con estado comercial `interesado`, ordenados por nombre:
+
+```json
+{
+  "success": true,
+  "funcionalidad": "ut-bh-ext-29154",
+  "clientes": [{ "id": 3, "nombre": "Banco Ejemplo" }]
+}
+```
+
+- Sin interesados, `clientes` es una lista vacía.
+- `400` si el identifier no tiene el formato de Redmine; `401` si falta la clave o no coincide; `503` si la clave no está configurada.
+
 ---
 
 ## Configuración y Despliegue
@@ -1019,6 +1042,10 @@ NODE_ENV=development
 
 # Base de datos PostgreSQL (Neon)
 DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+
+# Clave de servicio para la API de otros sistemas (/api/servicio); 32 caracteres o más.
+# Sin ella, esas rutas quedan apagadas.
+CATALOGO_SERVICE_KEY=una_clave_larga_y_aleatoria
 
 # Redmine API
 REDMINE_URL=https://redmine.mercap.net
