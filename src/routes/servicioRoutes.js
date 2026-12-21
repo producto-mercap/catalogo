@@ -32,19 +32,9 @@ router.get('/funcionalidades/:identifier/interesados', async (req, res) => {
 // Valores de «Es Reventa» que manda Redmine en el evento; el catálogo los guarda igual que la sincronización.
 const REVENTA = new Set(['Si', 'No']);
 
-/**
- * Alta de una funcionalidad desde el evento CatalogFeatureRegistered de Redmine
- * (proyecto Unitrade nuevo sin reventa). Idempotente por funcionalidadRedmineId.
- * POST /api/servicio/funcionalidades
- */
-router.post('/funcionalidades', async (req, res) => {
-    const evento = req.body || {};
-
-    // Solo se acepta este tipo de evento: otro tipo mandado acá por error no debe crear nada.
-    if (evento.type !== 'CatalogFeatureRegistered') {
-        return res.status(400).json({ success: false, error: 'Tipo de evento no soportado' });
-    }
-
+// Interna: alta de la funcionalidad que trae un CatalogFeatureRegistered (proyecto Unitrade
+// nuevo sin reventa). Idempotente por funcionalidadRedmineId.
+async function registrarFuncionalidad(evento, res) {
     // El identifier y el título son lo mínimo para que la funcionalidad aparezca en el listado.
     const redmineId = typeof evento.funcionalidadRedmineId === 'string' ? evento.funcionalidadRedmineId : '';
     const titulo = typeof evento.titulo === 'string' ? evento.titulo.trim() : '';
@@ -53,10 +43,12 @@ router.post('/funcionalidades', async (req, res) => {
     }
 
     // Fecha y reventa mal formadas se guardan vacías en vez de rechazar el alta: no cambian qué funcionalidad es.
-    const fecha = evento.occurredAt ? new Date(evento.occurredAt) : null;
+    // La fecha de creación del proyecto en Redmine manda; si no viene, la del evento.
+    const fechaTexto = evento.fechaCreacion || evento.occurredAt;
+    const fecha = fechaTexto ? new Date(fechaTexto) : null;
     const fechaCreacion = fecha && !Number.isNaN(fecha.getTime()) ? fecha : null;
-    if (evento.occurredAt && !fechaCreacion) {
-        console.warn(`Alta de funcionalidad ${redmineId}: occurredAt inválido (${evento.occurredAt}), se guarda sin fecha`);
+    if (fechaTexto && !fechaCreacion) {
+        console.warn(`Alta de funcionalidad ${redmineId}: fecha inválida (${fechaTexto}), se guarda sin fecha`);
     }
     const reventa = REVENTA.has(evento.esReventaCatalogo) ? evento.esReventaCatalogo : null;
     const cliente = evento.clienteRedmineHint || evento.clienteCf || null;
@@ -71,6 +63,30 @@ router.post('/funcionalidades', async (req, res) => {
         console.error('Error en API de servicio (alta de funcionalidad):', error);
         return res.status(500).json({ success: false, error: 'Error al registrar la funcionalidad' });
     }
+}
+
+/**
+ * Pública: entrada única de los eventos que Redmine manda al catálogo; reparte por tipo.
+ * POST /api/servicio/eventos
+ */
+router.post('/eventos', async (req, res) => {
+    const evento = req.body || {};
+
+    // Alta de funcionalidad: aparece en el listado del catálogo.
+    if (evento.type === 'CatalogFeatureRegistered') {
+        return registrarFuncionalidad(evento, res);
+    }
+
+    // Celda de la matriz: todavía no se sabe a qué cliente del catálogo corresponde la columna
+    // que manda Redmine, así que se acepta sin cambiar nada (Redmine no debe registrarlo como
+    // error) y queda en el log para poder cargarla a mano.
+    if (evento.type === 'CatalogCellStatusSet') {
+        console.info(`Evento de celda sin aplicar: ${evento.funcionalidadRedmineId} / ${evento.columnProjectIdentifier} → ${evento.status}`);
+        return res.status(202).json({ success: true, applied: false, reason: 'Celda de la matriz todavía no automatizada' });
+    }
+
+    // Cualquier otro tipo es un error de quien llama: no se crea nada.
+    return res.status(400).json({ success: false, error: 'Tipo de evento no soportado' });
 });
 
 module.exports = router;

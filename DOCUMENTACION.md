@@ -530,7 +530,7 @@ GET https://redmine.mercap.net/projects.json?limit=100&offset=0&cf_19=Unitrade&c
 - `updated_at` (TIMESTAMP) - Fecha de última actualización
 
 **Operaciones**:
-- **INSERT**: Automático en sincronización y en el alta desde Redmine (`POST /api/servicio/funcionalidades`), solo `redmine_id` y `titulo_personalizado` inicial
+- **INSERT**: Automático en sincronización y en el alta desde Redmine (`POST /api/servicio/eventos`), solo `redmine_id` y `titulo_personalizado` inicial
 - **UPDATE**: Solo campos editables (`descripcion`, `seccion`, `monto`, `titulo_personalizado`)
 - **SELECT**: Desde vista `v_funcionalidades_completas`
 
@@ -1025,13 +1025,19 @@ X-Catalogo-Service-Key: <clave de servicio>
 - Sin interesados, `clientes` es una lista vacía.
 - `400` si el identifier no tiene el formato de Redmine; `401` si falta la clave o no coincide; `503` si la clave no está configurada.
 
-#### Alta de funcionalidad desde Redmine
+#### Eventos de Redmine
 ```
-POST /api/servicio/funcionalidades
+POST /api/servicio/eventos
 X-Catalogo-Service-Key: <clave de servicio>
 ```
 
-Recibe el evento `CatalogFeatureRegistered` que Redmine emite cuando nace un proyecto Unitrade de Proyectos Externos sin reventa, y da de alta la funcionalidad en el listado:
+Entrada única de los eventos que el servicio de webhooks de Redmine manda al catálogo (su `CATALOG_EVENTS_WEBHOOK_URL` apunta acá y su `CATALOG_EVENTS_SERVICE_KEY` es la misma clave). Reparte por `type`:
+
+- `CatalogFeatureRegistered`: alta de la funcionalidad, que se detalla abajo.
+- `CatalogCellStatusSet`: estado de una celda de la matriz («Propuesta enviada» o «En desarrollo»). Todavía no se aplica, porque falta definir a qué cliente del catálogo corresponde la columna que manda Redmine: responde `202 { "success": true, "applied": false }` y deja el evento en el log para cargarlo a mano.
+- Cualquier otro tipo: `400`.
+
+El alta llega cuando nace un proyecto Unitrade de Proyectos Externos sin reventa:
 
 ```json
 {
@@ -1045,11 +1051,11 @@ Recibe el evento `CatalogFeatureRegistered` que Redmine emite cuando nace un pro
 }
 ```
 
-- Guarda en `redmine_funcionalidades`: `redmine_id` ← `funcionalidadRedmineId`, `titulo`, `cliente` ← `clienteRedmineHint` (o `clienteCf`), `reventa` ← `esReventaCatalogo`, `fecha_creacion` ← `occurredAt`. Crea la fila de `funcionalidades` con el título como título personalizado.
+- Guarda en `redmine_funcionalidades`: `redmine_id` ← `funcionalidadRedmineId`, `titulo`, `cliente` ← `clienteRedmineHint` (o `clienteCf`), `reventa` ← `esReventaCatalogo`, `fecha_creacion` ← `fechaCreacion` (o `occurredAt` si no viene). Crea la fila de `funcionalidades` con el título como título personalizado.
 - Es idempotente por `funcionalidadRedmineId`: si el evento llega de nuevo, actualiza título, cliente y reventa (un cliente o reventa vacíos no borran los que había), conserva la fecha de creación y las horas, y no toca descripción, sección, monto ni título personalizado.
 - No escribe celdas de la matriz.
 - Responde `200 { "success": true, "redmine_id": "...", "created": true }`; `created` es `false` si la funcionalidad ya existía.
-- `400` si el tipo de evento no es `CatalogFeatureRegistered` o si faltan el identifier o el título; `401` y `503` como en la ruta anterior.
+- `400` si faltan el identifier o el título; `401` y `503` como en la ruta anterior.
 
 #### Estado «En desarrollo»
 
