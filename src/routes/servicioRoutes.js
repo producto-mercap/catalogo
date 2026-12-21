@@ -65,6 +65,39 @@ async function registrarFuncionalidad(evento, res) {
     }
 }
 
+// Estados de celda que Redmine puede marcar; el resto los carga una persona en el mapa.
+const ESTADOS_DE_REDMINE = new Set(['Propuesta enviada', 'En desarrollo']);
+
+// Interna: aplica en la matriz el estado que trae un CatalogCellStatusSet.
+async function aplicarCelda(evento, res) {
+    // Funcionalidad (Proyecto Original) y estado son obligatorios; sin ellos no hay celda.
+    const funcionalidadId = typeof evento.funcionalidadRedmineId === 'string' ? evento.funcionalidadRedmineId : '';
+    const estado = evento.status || evento.estado_comercial;
+    if (!IDENTIFIER.test(funcionalidadId) || !ESTADOS_DE_REDMINE.has(estado)) {
+        return res.status(400).json({ success: false, error: 'funcionalidadRedmineId o status inválidos' });
+    }
+
+    // Nombres de cliente con los que el catálogo puede reconocer la columna.
+    const clientesRedmine = [evento.clienteRedmineHint, evento.clienteCf]
+        .filter((nombre) => typeof nombre === 'string' && nombre.trim() !== '');
+    if (clientesRedmine.length === 0) {
+        return res.status(400).json({ success: false, error: 'El evento no trae el cliente de Redmine' });
+    }
+
+    try {
+        const resultado = await MapaModel.aplicarEstadoDesdeRedmine({ funcionalidadId, clientesRedmine, estado });
+        // Sin aplicar no es un error de Redmine: queda en el log para cargarlo a mano si hace falta.
+        if (!resultado.applied) {
+            console.info(`Celda sin aplicar (${resultado.reason}): ${funcionalidadId} / ${clientesRedmine.join(', ')} → ${estado}`);
+        }
+        return res.status(resultado.applied ? 200 : 202).json({ success: true, ...resultado });
+    } catch (error) {
+        // El detalle queda en el log; quien llama solo necesita saber que no se aplicó y puede reintentar.
+        console.error('Error en API de servicio (celda de la matriz):', error);
+        return res.status(500).json({ success: false, error: 'Error al aplicar el estado de la celda' });
+    }
+}
+
 /**
  * Pública: entrada única de los eventos que Redmine manda al catálogo; reparte por tipo.
  * POST /api/servicio/eventos
@@ -77,12 +110,9 @@ router.post('/eventos', async (req, res) => {
         return registrarFuncionalidad(evento, res);
     }
 
-    // Celda de la matriz: todavía no se sabe a qué cliente del catálogo corresponde la columna
-    // que manda Redmine, así que se acepta sin cambiar nada (Redmine no debe registrarlo como
-    // error) y queda en el log para poder cargarla a mano.
+    // Celda de la matriz de una reventa: «Propuesta enviada» o «En desarrollo».
     if (evento.type === 'CatalogCellStatusSet') {
-        console.info(`Evento de celda sin aplicar: ${evento.funcionalidadRedmineId} / ${evento.columnProjectIdentifier} → ${evento.status}`);
-        return res.status(202).json({ success: true, applied: false, reason: 'Celda de la matriz todavía no automatizada' });
+        return aplicarCelda(evento, res);
     }
 
     // Cualquier otro tipo es un error de quien llama: no se crea nada.

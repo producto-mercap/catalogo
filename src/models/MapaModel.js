@@ -1,4 +1,13 @@
-const { pool } = require('../config/database');
+const { pool, transaction } = require('../config/database');
+
+// Orden de avance de una celda: un evento de Redmine solo puede subirla, nunca bajarla.
+// Vacío, interesado y rechazado están al mismo nivel: una propuesta nueva los reemplaza.
+const NIVEL_ESTADO = {
+    'Propuesta enviada': 1,
+    'En desarrollo': 2,
+    'en desarrollo': 2,
+    'productivo': 3
+};
 
 class MapaModel {
     /**
@@ -307,6 +316,68 @@ class MapaModel {
         `;
         const result = await pool.query(query, [redmine_id]);
         return result.rows;
+    }
+
+    /**
+     * Pública: aplica en la matriz el estado de una reventa que manda Redmine («Propuesta enviada»
+     * o «En desarrollo»). Busca el cliente del catálogo por su nombre en Redmine y solo hace avanzar
+     * la celda: no pisa un estado más avanzado (por ejemplo «productivo»).
+     * @returns {{ applied: boolean, reason?: string, cliente_id?: number, anterior?: string|null }}
+     */
+    static async aplicarEstadoDesdeRedmine({ funcionalidadId, clientesRedmine, estado }) {
+        return transaction(async (client) => {
+            // La funcionalidad tiene que existir en el catálogo: sin eso la celda quedaría huérfana.
+            const funcionalidad = await client.query(
+                'SELECT 1 FROM redmine_funcionalidades WHERE redmine_id = $1',
+                [funcionalidadId]
+            );
+            if (funcionalidad.rows.length === 0) {
+                return { applied: false, reason: 'funcionalidad_inexistente' };
+            }
+
+            // Cliente del catálogo según los nombres de Redmine que trae el evento, con la misma
+            // relación que se carga a mano en el mapa. Sin coincidencia única no se adivina.
+            const candidatos = clientesRedmine.map((nombre) => nombre.trim().toLowerCase());
+            const clientes = await client.query(
+                `SELECT DISTINCT cliente_id FROM cliente_cliente_redmine
+                 WHERE LOWER(TRIM(cliente_redmine)) = ANY($1::text[])`,
+                [candidatos]
+            );
+            if (clientes.rows.length !== 1) {
+                return { applied: false, reason: clientes.rows.length === 0 ? 'cliente_sin_relacion' : 'cliente_ambiguo' };
+            }
+            const clienteId = clientes.rows[0].cliente_id;
+
+            // Estado actual bloqueado hasta el commit, para que dos eventos seguidos no se pisen.
+            const actual = await client.query(
+                `SELECT estado_comercial FROM cliente_funcionalidad
+                 WHERE cliente_id = $1 AND funcionalidad_id = $2 FOR UPDATE`,
+                [clienteId, funcionalidadId]
+            );
+
+            // Celda nueva: se crea directamente con el estado del evento.
+            if (actual.rows.length === 0) {
+                await client.query(
+                    `INSERT INTO cliente_funcionalidad (cliente_id, funcionalidad_id, estado_comercial)
+                     VALUES ($1, $2, $3)`,
+                    [clienteId, funcionalidadId, estado]
+                );
+                return { applied: true, cliente_id: clienteId, anterior: null };
+            }
+
+            // Solo avanza: igual o más adelante no se toca, así no se pierde un «productivo».
+            const anterior = actual.rows[0].estado_comercial;
+            if ((NIVEL_ESTADO[anterior] || 0) >= NIVEL_ESTADO[estado]) {
+                return { applied: false, reason: 'estado_igual_o_mas_avanzado', cliente_id: clienteId, anterior };
+            }
+            await client.query(
+                `UPDATE cliente_funcionalidad
+                 SET estado_comercial = $3, updated_at = CURRENT_TIMESTAMP
+                 WHERE cliente_id = $1 AND funcionalidad_id = $2`,
+                [clienteId, funcionalidadId, estado]
+            );
+            return { applied: true, cliente_id: clienteId, anterior };
+        });
     }
 
     /**

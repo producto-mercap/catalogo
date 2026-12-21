@@ -1035,7 +1035,7 @@ X-Catalogo-Service-Key: <clave de servicio>
 Entrada única de los eventos que el servicio de webhooks de Redmine manda al catálogo (su `CATALOG_EVENTS_WEBHOOK_URL` apunta acá y su `CATALOG_EVENTS_SERVICE_KEY` es la misma clave). Reparte por `type`:
 
 - `CatalogFeatureRegistered`: alta de la funcionalidad, que se detalla abajo.
-- `CatalogCellStatusSet`: estado de una celda de la matriz («Propuesta enviada» o «En desarrollo»). Todavía no se aplica, porque falta definir a qué cliente del catálogo corresponde la columna que manda Redmine: responde `202 { "success": true, "applied": false }` y deja el evento en el log para cargarlo a mano.
+- `CatalogCellStatusSet`: estado de una celda de la matriz para una reventa («Propuesta enviada» o «En desarrollo»). La fila es la funcionalidad del Proyecto Original (`funcionalidadRedmineId`). La columna es el cliente del catálogo relacionado en el mapa con el nombre de Redmine que trae el evento (`clienteRedmineHint` o `clienteCf`, sin distinguir mayúsculas). La celda solo avanza: vacío, `interesado` o `rechazado` → `Propuesta enviada` → `En desarrollo`; nunca pisa un estado igual o más avanzado, como `productivo`. Responde `200` con `applied: true` si cambió la celda y `202` con `applied: false` y el motivo si no (`estado_igual_o_mas_avanzado`, `cliente_sin_relacion`, `cliente_ambiguo`, `funcionalidad_inexistente`); esos casos quedan en el log.
 - Cualquier otro tipo: `400`.
 
 El alta llega cuando nace un proyecto Unitrade de Proyectos Externos sin reventa:
