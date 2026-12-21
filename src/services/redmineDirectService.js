@@ -8,6 +8,8 @@ const REDMINE_AUTOMATION_SECRET = process.env.REDMINE_AUTOMATION_SECRET;
 
 /**
  * Interna: headers de cada consulta a la API de Redmine.
+ * La API key va solo en X-Redmine-API-Key: el Gateway rechaza (AUTH_AMBIGUOUS) los pedidos que
+ * también la traen en la URL como ?key=, porque Redmine podría autenticar con otra cuenta.
  * El X-Automation-Secret identifica al catálogo como automatización aprobada ante el Gateway;
  * se omite si no está configurado para no romper entornos que van directo a Redmine.
  */
@@ -15,7 +17,10 @@ function redmineHeaders() {
     const headers = {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'User-Agent': 'Catalogo-NodeJS/1.0'
+        'User-Agent': 'Catalogo-NodeJS/1.0',
+        'X-Redmine-API-Key': REDMINE_TOKEN,
+        // Nombre con el que el Gateway registra las consultas del catálogo en su log de auditoría.
+        'X-Automation-Name': 'catalogo'
     };
     if (REDMINE_AUTOMATION_SECRET) {
         headers['X-Automation-Secret'] = REDMINE_AUTOMATION_SECRET;
@@ -76,8 +81,7 @@ async function obtenerIssues(options = {}) {
             project_id,
             status_id,
             limit: limit.toString(),
-            offset: offset.toString(),
-            key: REDMINE_TOKEN
+            offset: offset.toString()
         });
 
         // Solo agregar tracker_id si se especifica explícitamente
@@ -446,8 +450,7 @@ async function obtenerProyectos(options = {}) {
 
     const params = new URLSearchParams({
         limit: limit.toString(),
-        offset: offset.toString(),
-        key: REDMINE_TOKEN
+        offset: offset.toString()
     });
 
     if (producto) {
@@ -572,8 +575,7 @@ async function obtenerIssuesPorIds(issueIds = [], tracker_id = null, limit = 100
     const limitSeguro = Math.min(limit || 100, 100);
     const params = new URLSearchParams({
         issue_id: ids.join(','),
-        limit: limitSeguro.toString(),
-        key: REDMINE_TOKEN
+        limit: limitSeguro.toString()
     });
 
     if (tracker_id) {
@@ -625,8 +627,7 @@ async function obtenerIssuesProyectosInternos(options = {}) {
         project_id: projectId,
         tracker_id: trackerId,
         status_id: statusId,
-        limit: limit.toString(),
-        key: REDMINE_TOKEN
+        limit: limit.toString()
     });
 
     if (cf23 !== null && typeof cf23 !== 'undefined') {
@@ -678,8 +679,7 @@ async function obtenerIssuesReqClientes(options = {}) {
         project_id: projectId,
         tracker_id: trackerId,
         status_id: statusId,
-        limit: limit.toString(),
-        key: REDMINE_TOKEN
+        limit: limit.toString()
     });
 
     const baseUrl = REDMINE_URL.replace(/\/+$/, '');
@@ -727,8 +727,7 @@ async function obtenerProjectIdPorNombre(projectName) {
         while (hasMore) {
             const params = new URLSearchParams({
                 limit: limitPorRequest.toString(),
-                offset: offset.toString(),
-                key: REDMINE_TOKEN
+                offset: offset.toString()
             });
             
             const url = `${REDMINE_URL}/projects.json?${params.toString()}`;
@@ -831,8 +830,7 @@ async function obtenerIssuesPorNombreProyecto(projectName, tracker_id = null, ma
             const params = new URLSearchParams({
                 status_id: '*',
                 limit: limitActual.toString(),
-                offset: offset.toString(),
-                key: REDMINE_TOKEN
+                offset: offset.toString()
             });
             
             if (tracker_id) {
@@ -956,8 +954,7 @@ async function listarProyectos(limit = null) {
         while (hasMore && (!limit || allProjects.length < limit)) {
             const params = new URLSearchParams({
                 limit: limitPorRequest.toString(),
-                offset: offset.toString(),
-                key: REDMINE_TOKEN
+                offset: offset.toString()
             });
             
             const url = `${REDMINE_URL}/projects.json?${params.toString()}`;

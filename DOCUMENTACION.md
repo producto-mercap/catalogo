@@ -137,7 +137,7 @@ catalogo/
 
 **Configuración**:
 - `REDMINE_URL`: URL base de Redmine (ej: `https://redmine.mercap.net`)
-- `REDMINE_TOKEN`: API Key de Redmine (se envía como parámetro `key` en la query string)
+- `REDMINE_TOKEN`: API Key de Redmine (se envía en el header `X-Redmine-API-Key`; el Gateway rechaza la key en la query string)
 - `REDMINE_AUTOMATION_SECRET`: secreto del Gateway de Redmine, que se envía en el header `X-Automation-Secret`. Sin él, el Gateway rechaza las consultas con `403`. Si Redmine se consulta sin Gateway, se puede dejar vacío
 
 **Headers**:
