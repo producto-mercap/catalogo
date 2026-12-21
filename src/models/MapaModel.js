@@ -49,12 +49,13 @@ class MapaModel {
             // Actualizar relaciones automáticas basadas en req. clientes con reventa "Si"
             await this.actualizarRelacionesAutomaticas();
             
-            // Obtener todas las relaciones
+            // Obtener todas las relaciones. Las celdas guardadas antes como «en desarrollo» (minúscula)
+            // se leen como «En desarrollo», el valor actual, para no tener que migrar los datos.
             const queryRelaciones = `
                 SELECT 
                     cliente_id,
                     funcionalidad_id,
-                    estado_comercial,
+                    CASE WHEN estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE estado_comercial END AS estado_comercial,
                     version,
                     created_at,
                     updated_at
@@ -176,12 +177,13 @@ class MapaModel {
      */
     static async obtenerEstadisticas() {
         try {
+            // «en desarrollo» y «En desarrollo» cuentan juntos: son el mismo estado guardado con dos grafías.
             const query = `
                 SELECT 
-                    estado_comercial,
+                    CASE WHEN estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE estado_comercial END AS estado_comercial,
                     COUNT(*) as cantidad
                 FROM cliente_funcionalidad
-                GROUP BY estado_comercial
+                GROUP BY 1
                 ORDER BY cantidad DESC
             `;
             const result = await pool.query(query);

@@ -1060,7 +1060,7 @@ El alta llega cuando nace un proyecto Unitrade de Proyectos Externos sin reventa
 
 #### Estado «En desarrollo»
 
-Desde esta versión el estado comercial se guarda como `En desarrollo`, con mayúscula, igual que lo envía Redmine. `PUT /mapa/estado/...` sigue aceptando `en desarrollo` y lo guarda con mayúscula. Al desplegar hay que correr una vez [`sql/2026-12-18-en-desarrollo-con-mayuscula.sql`](sql/2026-12-18-en-desarrollo-con-mayuscula.sql), que convierte las filas viejas; si no, se ven sin color en la matriz y no cuentan en el gráfico de estados.
+Desde esta versión el estado comercial se guarda como `En desarrollo`, con mayúscula, igual que lo envía Redmine. `PUT /mapa/estado/...` sigue aceptando `en desarrollo` y lo guarda con mayúscula. Las celdas viejas guardadas en minúscula no se migran: la matriz, el gráfico de estados y la vista de cliente las leen como `En desarrollo`, y pasan a la mayúscula la próxima vez que alguien edita la celda.
 
 ---
 
