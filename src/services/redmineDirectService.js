@@ -3,13 +3,40 @@
 
 const REDMINE_URL = process.env.REDMINE_URL;
 const REDMINE_TOKEN = process.env.REDMINE_TOKEN; // API Key de Redmine
+// Secreto del Gateway de Redmine: sin él, el Gateway rechaza con 403 todo pedido a la API.
+const REDMINE_AUTOMATION_SECRET = process.env.REDMINE_AUTOMATION_SECRET;
+
+/**
+ * Interna: headers de cada consulta a la API de Redmine.
+ * El X-Automation-Secret identifica al catálogo como automatización aprobada ante el Gateway;
+ * se omite si no está configurado para no romper entornos que van directo a Redmine.
+ */
+function redmineHeaders() {
+    const headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'User-Agent': 'Catalogo-NodeJS/1.0'
+    };
+    if (REDMINE_AUTOMATION_SECRET) {
+        headers['X-Automation-Secret'] = REDMINE_AUTOMATION_SECRET;
+    }
+    return headers;
+}
 
 // Configuración para sincronización de proyectos (catálogo)
 const REDMINE_PROJECTS_MAX_LIMIT = 100;
 const REDMINE_PROJECT_PRODUCT_FILTER = process.env.REDMINE_PROJECT_PRODUCT_FILTER || 'Unitrade';
 const REDMINE_PROJECT_CATALOG_FILTER = process.env.REDMINE_PROJECT_CATALOG_FILTER || '1';
 const REDMINE_CUSTOM_FIELD_CLIENTE_ID = parseInt(process.env.REDMINE_CUSTOM_FIELD_CLIENTE_ID || '20', 10);
-const REDMINE_CUSTOM_FIELD_SPONSOR_ID = parseInt(process.env.REDMINE_CUSTOM_FIELD_SPONSOR_ID || '94', 10);
+// Issue CF 100 «Proyecto Original» (mercap_project). Legacy issue CF 92 solo como fallback.
+const REDMINE_CUSTOM_FIELD_PROYECTO_ORIGINAL_ID = parseInt(
+    process.env.REDMINE_CUSTOM_FIELD_PROYECTO_ORIGINAL_ID || '100',
+    10,
+);
+const REDMINE_CUSTOM_FIELD_SPONSOR_LEGACY_ID = parseInt(
+    process.env.REDMINE_CUSTOM_FIELD_SPONSOR_LEGACY_ID || '92',
+    10,
+);
 const REDMINE_CUSTOM_FIELD_REVENTA_ID = parseInt(process.env.REDMINE_CUSTOM_FIELD_REVENTA_ID || '93', 10);
 
 /**
@@ -67,11 +94,7 @@ async function obtenerIssues(options = {}) {
 
         const response = await fetch(url, {
             method: 'GET',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'User-Agent': 'Catalogo-NodeJS/1.0'
-            }
+            headers: redmineHeaders()
         });
 
         if (!response.ok) {
@@ -294,13 +317,19 @@ function mapearIssueReqClientes(issue) {
         }
     }
     
-    // Extraer cf_92 (Proyecto Sponsor) - normalizar valores vacíos a null
-    const cf92Raw = customFields.find(cf => cf.id === 92)?.value;
-    const cf92 = (cf92Raw !== undefined && cf92Raw !== null && cf92Raw !== '') ? String(cf92Raw) : null;
-    
-    // Log para depuración si hay valores
+    // Preferir CF 100 (Proyecto Original); fallback CF 92 legacy. Columna DB sigue cf_92.
+    const cf100Raw = customFields.find(cf => cf.id === REDMINE_CUSTOM_FIELD_PROYECTO_ORIGINAL_ID)?.value
+        ?? customFields.find(cf => cf.name === 'Proyecto Original')?.value;
+    const cf92LegacyRaw = customFields.find(cf => cf.id === REDMINE_CUSTOM_FIELD_SPONSOR_LEGACY_ID)?.value;
+    let cf92 = null;
+    if (cf100Raw !== undefined && cf100Raw !== null && String(cf100Raw).trim() !== '') {
+        cf92 = String(cf100Raw).trim().replace(/^#/, '');
+    } else if (cf92LegacyRaw !== undefined && cf92LegacyRaw !== null && String(cf92LegacyRaw).trim() !== '') {
+        cf92 = String(cf92LegacyRaw).trim().replace(/^#/, '');
+    }
+
     if (cf91 || cf92) {
-        console.log(`   📋 Issue ${issue.id}: cf_91="${cf91}", cf_92="${cf92}"`);
+        console.log(`   📋 Issue ${issue.id}: cf_91="${cf91}", proyectoOriginal/cf_92="${cf92}"`);
     }
     
     // Estado Redmine desde status.name
@@ -348,7 +377,8 @@ function mapearIssueReqClientes(issue) {
         total_spent_hours: issue.total_spent_hours || null,
         estado_redmine: estadoRedmine, // Status.name
         cf_91: cf91, // Es Reventa (normalizado a "No"/"Si")
-        cf_92: cf92, // Proyecto Sponsor
+        // Semántica: identifier Proyecto Original (CF 100); columna histórica cf_92
+        cf_92: cf92,
         id_epic: idEpic // ID del epic (parent)
     };
 }
@@ -435,11 +465,7 @@ async function obtenerProyectos(options = {}) {
     try {
         const response = await fetch(url, {
             method: 'GET',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'User-Agent': 'Catalogo-NodeJS/1.0'
-            }
+            headers: redmineHeaders()
         });
 
         if (!response.ok) {
@@ -561,11 +587,7 @@ async function obtenerIssuesPorIds(issueIds = [], tracker_id = null, limit = 100
 
     const response = await fetch(url, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': 'Catalogo-NodeJS/1.0'
-        }
+        headers: redmineHeaders()
     });
 
     if (!response.ok) {
@@ -618,11 +640,7 @@ async function obtenerIssuesProyectosInternos(options = {}) {
 
     const response = await fetch(url, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': 'Catalogo-NodeJS/1.0'
-        }
+        headers: redmineHeaders()
     });
 
     if (!response.ok) {
@@ -673,11 +691,7 @@ async function obtenerIssuesReqClientes(options = {}) {
 
     const response = await fetch(url, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': 'Catalogo-NodeJS/1.0'
-        }
+        headers: redmineHeaders()
     });
 
     if (!response.ok) {
@@ -721,11 +735,7 @@ async function obtenerProjectIdPorNombre(projectName) {
             
             const response = await fetch(url, {
                 method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'User-Agent': 'Catalogo-NodeJS/1.0'
-                }
+                headers: redmineHeaders()
             });
             
             if (!response.ok) {
@@ -832,11 +842,7 @@ async function obtenerIssuesPorNombreProyecto(projectName, tracker_id = null, ma
             const url = `${REDMINE_URL}/issues.json?${params.toString()}`;
             const response = await fetch(url, {
                 method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'User-Agent': 'Catalogo-NodeJS/1.0'
-                }
+                headers: redmineHeaders()
             });
             
             if (!response.ok) {
@@ -958,11 +964,7 @@ async function listarProyectos(limit = null) {
             
             const response = await fetch(url, {
                 method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'User-Agent': 'Catalogo-NodeJS/1.0'
-                }
+                headers: redmineHeaders()
             });
             
             if (!response.ok) {

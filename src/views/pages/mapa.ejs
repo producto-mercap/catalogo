@@ -103,14 +103,14 @@
                                             // Capitalizar estado comercial para mostrar
                                             if (estado === 'Propuesta enviada') {
                                                 textoEstado = 'Propuesta enviada';
-                                            } else if (estado === 'en desarrollo') {
+                                            } else if (estado === 'En desarrollo') {
                                                 textoEstado = 'En desarrollo';
                                             } else {
                                                 textoEstado = estado.charAt(0).toUpperCase() + estado.slice(1);
                                             }
                                             
                                             if (estado === 'productivo') claseEstado = 'estado-implementado';
-                                            else if (estado === 'en desarrollo') claseEstado = 'estado-desarrollo';
+                                            else if (estado === 'En desarrollo') claseEstado = 'estado-desarrollo';
                                             else if (estado === 'interesado') claseEstado = 'estado-planificado';
                                             else if (estado === 'rechazado') claseEstado = 'estado-cancelado';
                                             else if (estado === 'Propuesta enviada') claseEstado = 'estado-planificado';
@@ -121,7 +121,7 @@
                                         if (estado) {
                                             if (estado === 'productivo') {
                                                 cellStyle = 'background: rgba(200, 230, 201, 0.25); padding: 2px 4px; width: 35px; height: 24px; position: relative; cursor: pointer; text-align: center; color: var(--text-secondary); font-size: 11px;';
-                                            } else if (estado === 'en desarrollo') {
+                                            } else if (estado === 'En desarrollo') {
                                                 cellStyle = 'background: rgba(255, 249, 196, 0.25); padding: 2px 4px; width: 35px; height: 24px; position: relative; cursor: pointer; text-align: center; color: var(--text-secondary); font-size: 11px;';
                                             } else if (estado === 'interesado') {
                                                 cellStyle = 'background: rgba(187, 222, 251, 0.25); padding: 2px 4px; width: 35px; height: 24px; position: relative; cursor: pointer; text-align: center; color: var(--text-secondary); font-size: 11px;';
@@ -153,7 +153,7 @@
                                                  class="dropdown-estado"
                                                  style="display: none; position: fixed; z-index: 10000; background: white; border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); min-width: 180px; max-width: 250px;">
                                                 <% 
-                                                const estadosDisponibles = ['productivo', 'interesado', 'rechazado', 'en desarrollo', 'Propuesta enviada'];
+                                                const estadosDisponibles = ['productivo', 'interesado', 'rechazado', 'En desarrollo', 'Propuesta enviada'];
                                                 estadosDisponibles.forEach(estadoDisponible => {
                                                 %>
                                                     <div 
@@ -360,13 +360,13 @@
                 <script>
                     // Datos para gráficos
                     <% 
-                    const estadosComerciales = ['productivo', 'interesado', 'rechazado', 'en desarrollo', 'Propuesta enviada'];
+                    const estadosComerciales = ['productivo', 'interesado', 'rechazado', 'En desarrollo', 'Propuesta enviada'];
                     const estadosCount = {};
                     const estadosColores = {
                         'productivo': 'rgba(52, 168, 83, 0.6)',
                         'interesado': 'rgba(251, 188, 4, 0.6)',
                         'rechazado': 'rgba(234, 67, 53, 0.6)',
-                        'en desarrollo': 'rgba(66, 133, 244, 0.6)',
+                        'En desarrollo': 'rgba(66, 133, 244, 0.6)',
                         'Propuesta enviada': 'rgba(154, 160, 166, 0.6)'
                     };
                     estadisticas.por_estado.forEach(e => {

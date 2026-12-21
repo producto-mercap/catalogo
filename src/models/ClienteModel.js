@@ -87,10 +87,11 @@ class ClienteModel {
      */
     static async obtenerFuncionalidades(clienteId) {
         try {
+            // El estado viejo «en desarrollo» (minúscula) se lee como «En desarrollo», el valor actual.
             const query = `
                 SELECT 
                     f.*,
-                    cf.estado_comercial,
+                    CASE WHEN cf.estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE cf.estado_comercial END AS estado_comercial,
                     cf.fecha_inicio,
                     cf.fecha_fin,
                     cf.notas,

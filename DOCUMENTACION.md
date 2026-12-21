@@ -138,6 +138,7 @@ catalogo/
 **Configuración**:
 - `REDMINE_URL`: URL base de Redmine (ej: `https://redmine.mercap.net`)
 - `REDMINE_TOKEN`: API Key de Redmine (se envía como parámetro `key` en la query string)
+- `REDMINE_AUTOMATION_SECRET`: secreto del Gateway de Redmine, que se envía en el header `X-Automation-Secret`. Sin él, el Gateway rechaza las consultas con `403`. Si Redmine se consulta sin Gateway, se puede dejar vacío
 
 **Headers**:
 ```javascript
@@ -530,7 +531,7 @@ GET https://redmine.mercap.net/projects.json?limit=100&offset=0&cf_19=Unitrade&c
 - `updated_at` (TIMESTAMP) - Fecha de última actualización
 
 **Operaciones**:
-- **INSERT**: Automático en sincronización (solo `redmine_id` y `titulo_personalizado` inicial)
+- **INSERT**: Automático en sincronización y en el alta desde Redmine (`POST /api/servicio/eventos`), solo `redmine_id` y `titulo_personalizado` inicial
 - **UPDATE**: Solo campos editables (`descripcion`, `seccion`, `monto`, `titulo_personalizado`)
 - **SELECT**: Desde vista `v_funcionalidades_completas`
 
@@ -1002,6 +1003,65 @@ PUT /api/funcionalidades/:id
 }
 ```
 
+### API para otros sistemas
+
+Rutas para servidores que consumen o alimentan el catálogo: proffer lee los interesados y Redmine da de alta funcionalidades. No usan el login con JWT: se autentican con una clave de servicio en el header `X-Catalogo-Service-Key`, que tiene que coincidir con `CATALOGO_SERVICE_KEY`. Si esa variable no está configurada (o tiene menos de 32 caracteres), las rutas responden `503` y quedan apagadas.
+
+#### Clientes interesados en una funcionalidad
+```
+GET /api/servicio/funcionalidades/:identifier/interesados
+X-Catalogo-Service-Key: <clave de servicio>
+```
+
+`:identifier` es el identifier del proyecto de Redmine de la funcionalidad, el mismo valor que guarda el campo «Proyecto Original» (CF 100) de una reventa. Devuelve los clientes del mapa con estado comercial `interesado`, ordenados por nombre:
+
+```json
+{
+  "success": true,
+  "funcionalidad": "ut-bh-ext-29154",
+  "clientes": [{ "id": 3, "nombre": "Banco Ejemplo" }]
+}
+```
+
+- Sin interesados, `clientes` es una lista vacía.
+- `400` si el identifier no tiene el formato de Redmine; `401` si falta la clave o no coincide; `503` si la clave no está configurada.
+
+#### Eventos de Redmine
+```
+POST /api/servicio/eventos
+X-Catalogo-Service-Key: <clave de servicio>
+```
+
+Entrada única de los eventos que el servicio de webhooks de Redmine manda al catálogo (su `CATALOG_EVENTS_WEBHOOK_URL` apunta acá y su `CATALOG_EVENTS_SERVICE_KEY` es la misma clave). Reparte por `type`:
+
+- `CatalogFeatureRegistered`: alta de la funcionalidad, que se detalla abajo.
+- `CatalogCellStatusSet`: estado de una celda de la matriz («Propuesta enviada» o «En desarrollo»). Todavía no se aplica, porque falta definir a qué cliente del catálogo corresponde la columna que manda Redmine: responde `202 { "success": true, "applied": false }` y deja el evento en el log para cargarlo a mano.
+- Cualquier otro tipo: `400`.
+
+El alta llega cuando nace un proyecto Unitrade de Proyectos Externos sin reventa:
+
+```json
+{
+  "type": "CatalogFeatureRegistered",
+  "occurredAt": "2026-12-18T15:00:00Z",
+  "funcionalidadRedmineId": "ut-bancor-ext-123",
+  "titulo": "UT Bancor | Nombre del epic",
+  "clienteCf": "Bancor",
+  "clienteRedmineHint": "UT Bancor",
+  "esReventaCatalogo": "No"
+}
+```
+
+- Guarda en `redmine_funcionalidades`: `redmine_id` ← `funcionalidadRedmineId`, `titulo`, `cliente` ← `clienteRedmineHint` (o `clienteCf`), `reventa` ← `esReventaCatalogo`, `fecha_creacion` ← `fechaCreacion` (o `occurredAt` si no viene). Crea la fila de `funcionalidades` con el título como título personalizado.
+- Es idempotente por `funcionalidadRedmineId`: si el evento llega de nuevo, actualiza título, cliente y reventa (un cliente o reventa vacíos no borran los que había), conserva la fecha de creación y las horas, y no toca descripción, sección, monto ni título personalizado.
+- No escribe celdas de la matriz.
+- Responde `200 { "success": true, "redmine_id": "...", "created": true }`; `created` es `false` si la funcionalidad ya existía.
+- `400` si faltan el identifier o el título; `401` y `503` como en la ruta anterior.
+
+#### Estado «En desarrollo»
+
+Desde esta versión el estado comercial se guarda como `En desarrollo`, con mayúscula, igual que lo envía Redmine. `PUT /mapa/estado/...` sigue aceptando `en desarrollo` y lo guarda con mayúscula. Las celdas viejas guardadas en minúscula no se migran: la matriz, el gráfico de estados y la vista de cliente las leen como `En desarrollo`, y pasan a la mayúscula la próxima vez que alguien edita la celda.
+
 ---
 
 ## Configuración y Despliegue
@@ -1019,6 +1079,10 @@ NODE_ENV=development
 
 # Base de datos PostgreSQL (Neon)
 DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+
+# Clave de servicio para la API de otros sistemas (/api/servicio); 32 caracteres o más.
+# Sin ella, esas rutas quedan apagadas.
+CATALOGO_SERVICE_KEY=una_clave_larga_y_aleatoria
 
 # Redmine API
 REDMINE_URL=https://redmine.mercap.net
@@ -1039,7 +1103,9 @@ REDMINE_PROJECT_CATALOG_FILTER=1
 
 # Redmine - Custom Fields
 REDMINE_CUSTOM_FIELD_CLIENTE_ID=20
-REDMINE_CUSTOM_FIELD_SPONSOR_ID=94
+# Proyecto Original del HLA (issue CF 100); el CF 92 (texto) solo como fallback legacy
+REDMINE_CUSTOM_FIELD_PROYECTO_ORIGINAL_ID=100
+REDMINE_CUSTOM_FIELD_SPONSOR_LEGACY_ID=92
 REDMINE_CUSTOM_FIELD_REVENTA_ID=93
 
 # Redmine - Límites

@@ -62,26 +62,26 @@ exports.detalle = async (req, res) => {
             });
         }
         
-        // Buscar funcionalidad por sponsor (cf_92) si existe
+        // Funcionalidad por identifier Proyecto Original (columna cf_92 ← CF 100)
         let funcionalidadSponsor = null;
         if (requerimiento.cf_92) {
             try {
                 const FuncionalidadModel = require('../models/FuncionalidadModel');
                 funcionalidadSponsor = await FuncionalidadModel.obtenerPorSponsor(requerimiento.cf_92);
                 if (funcionalidadSponsor) {
-                    console.log(`✅ Funcionalidad encontrada para sponsor "${requerimiento.cf_92}": redmine_id=${funcionalidadSponsor.redmine_id}`);
+                    console.log(`✅ Funcionalidad para Proyecto Original "${requerimiento.cf_92}": redmine_id=${funcionalidadSponsor.redmine_id}`);
                 } else {
-                    console.log(`⚠️ No se encontró funcionalidad para sponsor "${requerimiento.cf_92}"`);
+                    console.log(`⚠️ Sin funcionalidad para Proyecto Original "${requerimiento.cf_92}"`);
                 }
             } catch (error) {
-                console.error('Error al buscar funcionalidad por sponsor:', error);
+                console.error('Error al buscar funcionalidad por Proyecto Original:', error);
             }
         }
-        
+
         res.render('pages/req-cliente-detalle', {
             title: requerimiento.titulo,
             requerimiento,
-            funcionalidadSponsor, // Funcionalidad encontrada por sponsor
+            funcionalidadSponsor,
             activeMenu: 'req-clientes',
             isAdmin: req.isAdmin || false,
             redmineBaseUrl: buildRedmineBaseUrl()

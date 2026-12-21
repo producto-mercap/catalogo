@@ -80,7 +80,7 @@ exports.detalle = async (req, res) => {
             // Se deja como null y no se buscarán req clientes interesados
         }
         
-        // Obtener req clientes por sponsor (cf_92 = código del proyecto)
+        // Req clientes cuyo Proyecto Original (cf_92 ← CF 100) = identifier del proyecto
         const ReqClientesModel = require('../models/ReqClientesModel');
         let reqClientesInteresados = [];
         if (proyectoCodigo) {

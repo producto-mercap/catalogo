@@ -1,4 +1,4 @@
-const { pool } = require('../config/database');
+const { pool, transaction } = require('../config/database');
 
 class FuncionalidadModel {
     /**
@@ -403,6 +403,44 @@ class FuncionalidadModel {
             console.error('Error al obtener estadísticas:', error);
             throw error;
         }
+    }
+
+    /**
+     * Pública: alta de una funcionalidad a partir del evento de Redmine (proyecto nuevo sin reventa).
+     * Es idempotente por identifier: si el evento llega dos veces, actualiza los datos de Redmine
+     * y no duplica la funcionalidad ni pisa lo que se editó a mano en el catálogo.
+     * @returns {Promise<{ redmine_id: string, created: boolean }>} created = se creó la funcionalidad ahora
+     */
+    static async registrarDesdeRedmine({ redmineId, titulo, cliente, reventa, fechaCreacion }) {
+        return transaction(async (client) => {
+            // Datos de Redmine: se actualizan en cada evento, pero la fecha de creación y las horas
+            // que trae la sincronización no se pisan, y un evento sin cliente o reventa no borra los que había.
+            await client.query(`
+                INSERT INTO redmine_funcionalidades (
+                    redmine_id, titulo, cliente, fecha_creacion, reventa, sincronizado_en
+                ) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+                ON CONFLICT (redmine_id)
+                DO UPDATE SET
+                    titulo = EXCLUDED.titulo,
+                    cliente = COALESCE(EXCLUDED.cliente, redmine_funcionalidades.cliente),
+                    reventa = COALESCE(EXCLUDED.reventa, redmine_funcionalidades.reventa),
+                    fecha_creacion = COALESCE(redmine_funcionalidades.fecha_creacion, EXCLUDED.fecha_creacion),
+                    sincronizado_en = CURRENT_TIMESTAMP
+            `, [redmineId, titulo, cliente, fechaCreacion, reventa]);
+
+            // La fila editable se crea solo si falta, igual que en la sincronización: si ya existe,
+            // descripción, sección, monto y título personalizado quedan como estaban. El ON CONFLICT sin
+            // columna cubre dos eventos simultáneos cuando redmine_id es único, sin exigir esa restricción.
+            const insertada = await client.query(`
+                INSERT INTO funcionalidades (redmine_id, titulo_personalizado)
+                SELECT $1::varchar, $2::text
+                WHERE NOT EXISTS (SELECT 1 FROM funcionalidades WHERE redmine_id = $1::varchar)
+                ON CONFLICT DO NOTHING
+                RETURNING id
+            `, [redmineId, titulo]);
+
+            return { redmine_id: redmineId, created: insertada.rowCount > 0 };
+        });
     }
 }
 

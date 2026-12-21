@@ -68,12 +68,18 @@ exports.actualizarEstado = async (req, res) => {
             });
         }
         
+        // «En desarrollo» se guarda con mayúscula, igual que lo manda Redmine; el valor viejo en minúscula
+        // se sigue aceptando y se normaliza, para no romper a quien todavía lo envíe así.
+        if (datos.estado_comercial === 'en desarrollo') {
+            datos.estado_comercial = 'En desarrollo';
+        }
+
         // Validar estado comercial
-        const estadosValidos = ['productivo', 'interesado', 'rechazado', 'en desarrollo', 'Propuesta enviada'];
+        const estadosValidos = ['productivo', 'interesado', 'rechazado', 'En desarrollo', 'Propuesta enviada'];
         if (!estadosValidos.includes(datos.estado_comercial)) {
             return res.status(400).json({
                 success: false,
-                error: 'Estado comercial inválido. Valores válidos: productivo, interesado, rechazado, en desarrollo, Propuesta enviada'
+                error: 'Estado comercial inválido. Valores válidos: productivo, interesado, rechazado, En desarrollo, Propuesta enviada'
             });
         }
         

@@ -166,6 +166,11 @@ const authRoutes = require('./routes/authRoutes');
 // Rutas públicas
 app.use('/login', authRoutes);
 
+// API para otros sistemas (proffer): va antes de '/api' porque usa clave de servicio, no el login de personas.
+const { requireServiceKey } = require('./middleware/serviceKey');
+const servicioRoutes = require('./routes/servicioRoutes');
+app.use('/api/servicio', requireServiceKey, servicioRoutes);
+
 // Rutas protegidas
 app.use('/', requireAuth, indexRoutes);
 app.use('/funcionalidades', requireAuth, funcionalidadesRoutes);

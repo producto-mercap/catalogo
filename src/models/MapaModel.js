@@ -49,12 +49,13 @@ class MapaModel {
             // Actualizar relaciones automáticas basadas en req. clientes con reventa "Si"
             await this.actualizarRelacionesAutomaticas();
             
-            // Obtener todas las relaciones
+            // Obtener todas las relaciones. Las celdas guardadas antes como «en desarrollo» (minúscula)
+            // se leen como «En desarrollo», el valor actual, para no tener que migrar los datos.
             const queryRelaciones = `
                 SELECT 
                     cliente_id,
                     funcionalidad_id,
-                    estado_comercial,
+                    CASE WHEN estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE estado_comercial END AS estado_comercial,
                     version,
                     created_at,
                     updated_at
@@ -176,12 +177,13 @@ class MapaModel {
      */
     static async obtenerEstadisticas() {
         try {
+            // «en desarrollo» y «En desarrollo» cuentan juntos: son el mismo estado guardado con dos grafías.
             const query = `
                 SELECT 
-                    estado_comercial,
+                    CASE WHEN estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE estado_comercial END AS estado_comercial,
                     COUNT(*) as cantidad
                 FROM cliente_funcionalidad
-                GROUP BY estado_comercial
+                GROUP BY 1
                 ORDER BY cantidad DESC
             `;
             const result = await pool.query(query);
@@ -289,6 +291,22 @@ class MapaModel {
             console.error('Error al obtener clientes por funcionalidad:', error);
             throw error;
         }
+    }
+
+    /**
+     * Clientes con estado comercial «interesado» en una funcionalidad, para otros sistemas.
+     * Solo id y nombre: es lo que se necesita para sugerir un precio y no expone el resto del mapa.
+     */
+    static async obtenerClientesInteresados(redmine_id) {
+        const query = `
+            SELECT c.id, c.nombre
+            FROM clientes c
+            INNER JOIN cliente_funcionalidad cf ON c.id = cf.cliente_id
+            WHERE cf.funcionalidad_id = $1 AND cf.estado_comercial = 'interesado'
+            ORDER BY c.nombre
+        `;
+        const result = await pool.query(query, [redmine_id]);
+        return result.rows;
     }
 
     /**
@@ -511,7 +529,7 @@ class MapaModel {
      */
     static async actualizarRelacionesAutomaticas() {
         try {
-            // Buscar req. clientes con reventa "Si" y sponsor (cf_92) mapeado
+            // Req. clientes con reventa "Si" y Proyecto Original (cf_92 ← CF 100) mapeado
             // El sponsor puede ser el código del proyecto (identifier) o el cliente de redmine_funcionalidades
             const queryReqClientes = `
                 SELECT DISTINCT
