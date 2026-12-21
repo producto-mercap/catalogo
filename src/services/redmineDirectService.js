@@ -3,6 +3,25 @@
 
 const REDMINE_URL = process.env.REDMINE_URL;
 const REDMINE_TOKEN = process.env.REDMINE_TOKEN; // API Key de Redmine
+// Secreto del Gateway de Redmine: sin él, el Gateway rechaza con 403 todo pedido a la API.
+const REDMINE_AUTOMATION_SECRET = process.env.REDMINE_AUTOMATION_SECRET;
+
+/**
+ * Interna: headers de cada consulta a la API de Redmine.
+ * El X-Automation-Secret identifica al catálogo como automatización aprobada ante el Gateway;
+ * se omite si no está configurado para no romper entornos que van directo a Redmine.
+ */
+function redmineHeaders() {
+    const headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'User-Agent': 'Catalogo-NodeJS/1.0'
+    };
+    if (REDMINE_AUTOMATION_SECRET) {
+        headers['X-Automation-Secret'] = REDMINE_AUTOMATION_SECRET;
+    }
+    return headers;
+}
 
 // Configuración para sincronización de proyectos (catálogo)
 const REDMINE_PROJECTS_MAX_LIMIT = 100;
@@ -75,11 +94,7 @@ async function obtenerIssues(options = {}) {
 
         const response = await fetch(url, {
             method: 'GET',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'User-Agent': 'Catalogo-NodeJS/1.0'
-            }
+            headers: redmineHeaders()
         });
 
         if (!response.ok) {
@@ -450,11 +465,7 @@ async function obtenerProyectos(options = {}) {
     try {
         const response = await fetch(url, {
             method: 'GET',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'User-Agent': 'Catalogo-NodeJS/1.0'
-            }
+            headers: redmineHeaders()
         });
 
         if (!response.ok) {
@@ -576,11 +587,7 @@ async function obtenerIssuesPorIds(issueIds = [], tracker_id = null, limit = 100
 
     const response = await fetch(url, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': 'Catalogo-NodeJS/1.0'
-        }
+        headers: redmineHeaders()
     });
 
     if (!response.ok) {
@@ -633,11 +640,7 @@ async function obtenerIssuesProyectosInternos(options = {}) {
 
     const response = await fetch(url, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': 'Catalogo-NodeJS/1.0'
-        }
+        headers: redmineHeaders()
     });
 
     if (!response.ok) {
@@ -688,11 +691,7 @@ async function obtenerIssuesReqClientes(options = {}) {
 
     const response = await fetch(url, {
         method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'User-Agent': 'Catalogo-NodeJS/1.0'
-        }
+        headers: redmineHeaders()
     });
 
     if (!response.ok) {
@@ -736,11 +735,7 @@ async function obtenerProjectIdPorNombre(projectName) {
             
             const response = await fetch(url, {
                 method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'User-Agent': 'Catalogo-NodeJS/1.0'
-                }
+                headers: redmineHeaders()
             });
             
             if (!response.ok) {
@@ -847,11 +842,7 @@ async function obtenerIssuesPorNombreProyecto(projectName, tracker_id = null, ma
             const url = `${REDMINE_URL}/issues.json?${params.toString()}`;
             const response = await fetch(url, {
                 method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'User-Agent': 'Catalogo-NodeJS/1.0'
-                }
+                headers: redmineHeaders()
             });
             
             if (!response.ok) {
@@ -973,11 +964,7 @@ async function listarProyectos(limit = null) {
             
             const response = await fetch(url, {
                 method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'User-Agent': 'Catalogo-NodeJS/1.0'
-                }
+                headers: redmineHeaders()
             });
             
             if (!response.ok) {
