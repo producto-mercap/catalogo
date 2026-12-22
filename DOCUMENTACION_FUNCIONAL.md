@@ -351,9 +351,11 @@ Response: {
 ```
 URL: PUT /mapa/estado/:clienteId/:funcionalidadId
 Body: {
-  "estado_comercial": "productivo" | "interesado" | "rechazado" | null
+  "estado_comercial": "productivo" | "interesado" | "rechazado" | "En desarrollo" | "Propuesta enviada" | null
 }
 ```
+
+«Propuesta enviada» y «En desarrollo» también llegan por eventos de Redmine (`POST /api/servicio/eventos`), que solo hacen avanzar la celda y nunca pisan un estado más avanzado como «productivo».
 
 **4. Crear Cliente**
 ```
@@ -641,7 +643,7 @@ Relación muchos a muchos clientes-funcionalidades.
 - id (PK)
 - cliente_id (FK → clientes)
 - funcionalidad_id (FK → redmine_funcionalidades.redmine_id)
-- estado_comercial (productivo/interesado/rechazado/null)
+- estado_comercial (productivo/interesado/rechazado/En desarrollo/Propuesta enviada/null)
 ```
 
 ### Vistas

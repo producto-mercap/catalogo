@@ -145,7 +145,12 @@ catalogo/
 {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
-    'User-Agent': 'Catalogo-NodeJS/1.0'
+    'User-Agent': 'Catalogo-NodeJS/1.0',
+    'X-Redmine-API-Key': REDMINE_TOKEN,
+    // Nombre con el que el Gateway registra las consultas del catálogo en su log de auditoría
+    'X-Automation-Name': 'catalogo',
+    // Solo si REDMINE_AUTOMATION_SECRET está configurado
+    'X-Automation-Secret': REDMINE_AUTOMATION_SECRET
 }
 ```
 
@@ -162,13 +167,14 @@ GET /issues.json
 - `tracker_id` (string, opcional) - ID del tracker (ej: `10` para Epic, `19` para Proyecto Interno, `29` para Req Cliente)
 - `limit` (number) - Límite de resultados (máximo recomendado: 100 por request)
 - `offset` (number) - Offset para paginación
-- `key` (string) - API Key de Redmine
 - `cf_XX` (string, opcional) - Custom field ID para filtrar (ej: `cf_23` para Services-ID)
 
 **Ejemplo de Request**:
 ```
-GET https://redmine.mercap.net/issues.json?project_id=ut-bancor&status_id=*&tracker_id=19&limit=100&offset=0&key=API_KEY
+GET https://redmine.mercap.net/issues.json?project_id=ut-bancor&status_id=*&tracker_id=19&limit=100&offset=0
 ```
+
+La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
 
 **Formato Respuesta**:
 ```json
@@ -224,14 +230,15 @@ GET /projects.json
 **Parámetros de Query**:
 - `limit` (number) - Límite de resultados (máximo: 100)
 - `offset` (number) - Offset para paginación
-- `key` (string) - API Key de Redmine
 - `cf_19` (string, opcional) - Custom field 19 (Producto) - Filtro: `Unitrade`
 - `cf_95` (string, opcional) - Custom field 95 (Catálogo) - Filtro: `1`
 
 **Ejemplo de Request**:
 ```
-GET https://redmine.mercap.net/projects.json?limit=100&offset=0&cf_19=Unitrade&cf_95=1&key=API_KEY
+GET https://redmine.mercap.net/projects.json?limit=100&offset=0&cf_19=Unitrade&cf_95=1
 ```
+
+La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
 
 **Formato Respuesta**:
 ```json
@@ -1087,6 +1094,8 @@ CATALOGO_SERVICE_KEY=una_clave_larga_y_aleatoria
 # Redmine API
 REDMINE_URL=https://redmine.mercap.net
 REDMINE_TOKEN=your_api_key_here
+# Secreto del Gateway de Redmine (header X-Automation-Secret); vacío si se consulta Redmine sin Gateway
+REDMINE_AUTOMATION_SECRET=
 
 # Redmine - Proyectos por defecto
 REDMINE_DEFAULT_PROJECT=ut-bancor
