@@ -430,7 +430,7 @@ async function sincronizarReqClientes() {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                tracker_id: null, // Usará el tracker por defecto (29)
+                tracker_id: null, // Usará el tracker por defecto (30, Análisis de Alto Nivel)
                 max_total: null // Sin límite para sincronización manual
             })
         });

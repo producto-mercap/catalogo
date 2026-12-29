@@ -63,10 +63,11 @@
                         </div>
                         
                         <% ranking.forEach((func, index) => { 
-                            let score = func.score_calculado || 0;
-                            score = parseFloat(score) || 0;
+                            const sinScore = func.score_calculado === null || func.score_calculado === undefined;
+                            const score = parseFloat(func.score_calculado) || 0;
                             let scoreClass = 'score-low';
-                            if (score > 6.50) scoreClass = 'score-high';
+                            if (sinScore) scoreClass = 'score-none';
+                            else if (score > 6.50) scoreClass = 'score-high';
                             else if (score > 4) scoreClass = 'score-medium';
                             
                             let medalIcon = '';
@@ -100,7 +101,7 @@
                                 <div class="item-text"><%= func.seccion || '-' %></div>
                                 <div style="text-align: center;">
                                     <span class="score-badge <%= scoreClass %>">
-                                        <%= score.toFixed(2) %>
+                                        <%= sinScore ? 'Sin score' : score.toFixed(2) %>
                                     </span>
                                 </div>
                                 <div style="text-align: center;">

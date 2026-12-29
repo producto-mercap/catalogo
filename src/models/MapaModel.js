@@ -9,6 +9,23 @@ const NIVEL_ESTADO = {
     'productivo': 3
 };
 
+// Color del tag de un cliente (c = clientes): null si no es #RRGGBB o nunca se eligió (#0D5AA2 es el valor por defecto)
+const COLOR_CLIENTE = `CASE WHEN c.color ~ '^#[0-9A-Fa-f]{6}$' THEN NULLIF(UPPER(c.color), '#0D5AA2') END`;
+
+// Proyecto de Redmine de una celda (cf = cliente_funcionalidad): el guardado o, si el cliente es el sponsor,
+// el de la propia funcionalidad.
+const COLUMNAS_DETALLE = `
+    ${COLOR_CLIENTE} AS color,
+    cf.proyecto_redmine,
+    COALESCE(cf.proyecto_redmine, (
+        SELECT rf.redmine_id::text
+        FROM redmine_funcionalidades rf
+        INNER JOIN cliente_cliente_redmine ccr ON LOWER(TRIM(ccr.cliente_redmine)) = LOWER(TRIM(rf.cliente))
+        WHERE rf.redmine_id = cf.funcionalidad_id AND ccr.cliente_id = cf.cliente_id
+        LIMIT 1
+    )) AS proyecto
+`;
+
 class MapaModel {
     /**
      * Obtener mapa completo (clientes x funcionalidades)
@@ -20,7 +37,40 @@ class MapaModel {
             
             // Obtener todos los clientes
             const queryClientes = 'SELECT * FROM clientes ORDER BY nombre';
-            const resultClientes = await pool.query(queryClientes);
+            
+            // Obtener todas las funcionalidades desde la vista combinada
+            const queryFuncionalidades = `
+                SELECT 
+                    v.*, 
+                    f.titulo_personalizado,
+                    f.seccion,
+                    f.descripcion,
+                    f.monto,
+                    s.score_calculado 
+                FROM v_funcionalidades_completas v
+                LEFT JOIN funcionalidades f ON v.redmine_id = f.redmine_id
+                LEFT JOIN score s ON v.redmine_id = s.funcionalidad_id
+                ORDER BY COALESCE(f.titulo_personalizado, v.titulo)
+            `;
+            
+            // Obtener todas las relaciones. Las celdas guardadas antes como «en desarrollo» (minúscula)
+            // se leen como «En desarrollo», el valor actual, para no tener que migrar los datos.
+            const queryRelaciones = `
+                SELECT 
+                    cliente_id,
+                    funcionalidad_id,
+                    CASE WHEN estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE estado_comercial END AS estado_comercial,
+                    version,
+                    created_at,
+                    updated_at
+                FROM cliente_funcionalidad
+            `;
+            // En paralelo; las relaciones se leen después de la actualización automática (req. clientes con reventa "Si")
+            const [resultClientes, resultFuncionalidades, resultRelaciones] = await Promise.all([
+                pool.query(queryClientes),
+                pool.query(queryFuncionalidades),
+                this.actualizarRelacionesAutomaticas().then(() => pool.query(queryRelaciones))
+            ]);
             
             // Ordenar clientes según el orden por defecto
             const clientesOrdenados = resultClientes.rows.sort((a, b) => {
@@ -38,39 +88,6 @@ class MapaModel {
                 // Si ninguno está en el orden, ordenar alfabéticamente
                 return a.nombre.localeCompare(b.nombre);
             });
-            
-            // Obtener todas las funcionalidades desde la vista combinada
-            const queryFuncionalidades = `
-                SELECT 
-                    v.*, 
-                    f.titulo_personalizado,
-                    f.seccion,
-                    f.descripcion,
-                    f.monto,
-                    s.score_calculado 
-                FROM v_funcionalidades_completas v
-                LEFT JOIN funcionalidades f ON v.redmine_id = f.redmine_id
-                LEFT JOIN score s ON v.redmine_id = s.funcionalidad_id
-                ORDER BY COALESCE(f.titulo_personalizado, v.titulo)
-            `;
-            const resultFuncionalidades = await pool.query(queryFuncionalidades);
-            
-            // Actualizar relaciones automáticas basadas en req. clientes con reventa "Si"
-            await this.actualizarRelacionesAutomaticas();
-            
-            // Obtener todas las relaciones. Las celdas guardadas antes como «en desarrollo» (minúscula)
-            // se leen como «En desarrollo», el valor actual, para no tener que migrar los datos.
-            const queryRelaciones = `
-                SELECT 
-                    cliente_id,
-                    funcionalidad_id,
-                    CASE WHEN estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE estado_comercial END AS estado_comercial,
-                    version,
-                    created_at,
-                    updated_at
-                FROM cliente_funcionalidad
-            `;
-            const resultRelaciones = await pool.query(queryRelaciones);
             
             // Crear mapa de relaciones para acceso rápido
             const relacionesMap = {};
@@ -195,11 +212,8 @@ class MapaModel {
                 GROUP BY 1
                 ORDER BY cantidad DESC
             `;
-            const result = await pool.query(query);
-            
             // Total de relaciones
             const queryTotal = 'SELECT COUNT(*) as total FROM cliente_funcionalidad';
-            const resultTotal = await pool.query(queryTotal);
             
             // Funcionalidades productivas por cliente
             const queryProductivasPorCliente = `
@@ -213,7 +227,6 @@ class MapaModel {
                 HAVING COUNT(cf.id) > 0
                 ORDER BY cantidad_productivas DESC
             `;
-            const resultProductivas = await pool.query(queryProductivasPorCliente);
             
             // Top clientes con más funcionalidades productivas
             const queryTopClientes = `
@@ -228,7 +241,12 @@ class MapaModel {
                 ORDER BY cantidad_productivas DESC
                 LIMIT 5
             `;
-            const resultTopClientes = await pool.query(queryTopClientes);
+            const [result, resultTotal, resultProductivas, resultTopClientes] = await Promise.all([
+                pool.query(query),
+                pool.query(queryTotal),
+                pool.query(queryProductivasPorCliente),
+                pool.query(queryTopClientes)
+            ]);
             
             return {
                 por_estado: result.rows,
@@ -288,7 +306,8 @@ class MapaModel {
                 SELECT 
                     c.id,
                     c.nombre,
-                    cf.version
+                    cf.version,
+                    ${COLUMNAS_DETALLE}
                 FROM clientes c
                 INNER JOIN cliente_funcionalidad cf ON c.id = cf.cliente_id
                 WHERE cf.funcionalidad_id = $1 AND cf.estado_comercial = 'productivo'
@@ -300,6 +319,25 @@ class MapaModel {
             console.error('Error al obtener clientes por funcionalidad:', error);
             throw error;
         }
+    }
+
+    /**
+     * Clientes con una reventa en curso en la matriz (interesado, propuesta enviada o en desarrollo),
+     * con su estado, para el detalle de la funcionalidad. Los productivos van en «Productivo en».
+     */
+    static async obtenerClientesEnReventa(redmine_id) {
+        const query = `
+            SELECT c.id, c.nombre,
+                   CASE WHEN cf.estado_comercial = 'en desarrollo' THEN 'En desarrollo' ELSE cf.estado_comercial END AS estado,
+                   ${COLUMNAS_DETALLE}
+            FROM clientes c
+            INNER JOIN cliente_funcionalidad cf ON c.id = cf.cliente_id
+            WHERE cf.funcionalidad_id = $1
+              AND cf.estado_comercial IN ('interesado', 'Propuesta enviada', 'En desarrollo', 'en desarrollo')
+            ORDER BY c.nombre
+        `;
+        const result = await pool.query(query, [redmine_id]);
+        return result.rows;
     }
 
     /**
@@ -322,9 +360,10 @@ class MapaModel {
      * Pública: aplica en la matriz el estado de una reventa que manda Redmine («Propuesta enviada»
      * o «En desarrollo»). Busca el cliente del catálogo por su nombre en Redmine y solo hace avanzar
      * la celda: no pisa un estado más avanzado (por ejemplo «productivo»).
+     * Con proyectoRedmine guarda además el proyecto de la reventa, si la celda no tiene uno cargado.
      * @returns {{ applied: boolean, reason?: string, cliente_id?: number, anterior?: string|null }}
      */
-    static async aplicarEstadoDesdeRedmine({ funcionalidadId, clientesRedmine, estado }) {
+    static async aplicarEstadoDesdeRedmine({ funcionalidadId, clientesRedmine, estado, proyectoRedmine = null }) {
         return transaction(async (client) => {
             // La funcionalidad tiene que existir en el catálogo: sin eso la celda quedaría huérfana.
             const funcionalidad = await client.query(
@@ -358,11 +397,20 @@ class MapaModel {
             // Celda nueva: se crea directamente con el estado del evento.
             if (actual.rows.length === 0) {
                 await client.query(
-                    `INSERT INTO cliente_funcionalidad (cliente_id, funcionalidad_id, estado_comercial)
-                     VALUES ($1, $2, $3)`,
-                    [clienteId, funcionalidadId, estado]
+                    `INSERT INTO cliente_funcionalidad (cliente_id, funcionalidad_id, estado_comercial, proyecto_redmine)
+                     VALUES ($1, $2, $3, $4)`,
+                    [clienteId, funcionalidadId, estado, proyectoRedmine]
                 );
                 return { applied: true, cliente_id: clienteId, anterior: null };
+            }
+
+            // El proyecto se guarda aunque el estado no avance; no pisa uno ya cargado.
+            if (proyectoRedmine) {
+                await client.query(
+                    `UPDATE cliente_funcionalidad SET proyecto_redmine = $3
+                     WHERE cliente_id = $1 AND funcionalidad_id = $2 AND proyecto_redmine IS NULL`,
+                    [clienteId, funcionalidadId, proyectoRedmine]
+                );
             }
 
             // Solo avanza: igual o más adelante no se toca, así no se pierde un «productivo».
@@ -381,22 +429,43 @@ class MapaModel {
     }
 
     /**
+     * Guardar el proyecto de Redmine de una celda existente (null lo borra)
+     * @returns {Promise<boolean>} - false si el cliente no tiene celda en esa funcionalidad
+     */
+    static async actualizarProyectoRedmine(clienteId, funcionalidadId, proyectoRedmine) {
+        const result = await pool.query(
+            `UPDATE cliente_funcionalidad
+             SET proyecto_redmine = $3, updated_at = CURRENT_TIMESTAMP
+             WHERE cliente_id = $1 AND funcionalidad_id = $2`,
+            [clienteId, funcionalidadId, proyectoRedmine]
+        );
+        return result.rowCount > 0;
+    }
+
+    /**
+     * Guardar el color del tag de un cliente
+     * @returns {Promise<boolean>} - false si el cliente no existe
+     */
+    static async actualizarColorCliente(clienteId, color) {
+        const result = await pool.query('UPDATE clientes SET color = $2 WHERE id = $1', [clienteId, color]);
+        return result.rowCount > 0;
+    }
+
+    /**
      * Actualizar versión de una relación cliente-funcionalidad (productivo en)
-     * Si la relación no existe, la crea con estado_comercial actual (o NULL)
+     * Solo edita celdas existentes: devuelve null si el cliente no tiene esa funcionalidad en la matriz
      */
     static async actualizarVersionClienteFuncionalidad(clienteId, funcionalidadId, version) {
         try {
             const query = `
-                INSERT INTO cliente_funcionalidad (cliente_id, funcionalidad_id, version)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (cliente_id, funcionalidad_id)
-                DO UPDATE SET
-                    version = EXCLUDED.version,
+                UPDATE cliente_funcionalidad
+                SET version = $3,
                     updated_at = CURRENT_TIMESTAMP
+                WHERE cliente_id = $1 AND funcionalidad_id = $2
                 RETURNING *
             `;
             const result = await pool.query(query, [clienteId, funcionalidadId, version || null]);
-            return result.rows[0];
+            return result.rows[0] || null;
         } catch (error) {
             console.error('Error al actualizar versión cliente-funcionalidad:', error);
             throw error;
@@ -514,6 +583,24 @@ class MapaModel {
     }
 
     /**
+     * Obtener todos los clientes con sus cliente_redmine, en una sola consulta
+     */
+    static async obtenerClientesConRedmine() {
+        const query = `
+            SELECT c.*, ${COLOR_CLIENTE} AS color, ARRAY(
+                SELECT ccr.cliente_redmine::text
+                FROM cliente_cliente_redmine ccr
+                WHERE ccr.cliente_id = c.id
+                ORDER BY ccr.cliente_redmine ASC
+            ) AS cliente_redmine
+            FROM clientes c
+            ORDER BY c.nombre
+        `;
+        const result = await pool.query(query);
+        return result.rows;
+    }
+
+    /**
      * Agregar cliente_redmine a un cliente
      */
     static async agregarClienteRedmine(clienteId, clienteRedmine) {
@@ -600,93 +687,43 @@ class MapaModel {
      */
     static async actualizarRelacionesAutomaticas() {
         try {
-            // Req. clientes con reventa "Si" y Proyecto Original (cf_92 ← CF 100) mapeado
-            // El sponsor puede ser el código del proyecto (identifier) o el cliente de redmine_funcionalidades
-            const queryReqClientes = `
-                SELECT DISTINCT
-                    rc.cliente AS cliente_redmine,
-                    rc.cf_92 AS sponsor,
-                    rf.redmine_id AS funcionalidad_redmine_id
-                FROM v_req_clientes_completos rc
-                INNER JOIN redmine_funcionalidades rf ON (
-                    TRIM(rc.cf_92) = TRIM(rf.cliente)
-                    OR CAST(rf.redmine_id AS TEXT) = TRIM(rc.cf_92)
+            // Una sola sentencia: se ejecuta en cada carga del mapa y cada ida a la base cuesta ~170 ms.
+            // El sponsor puede ser el código del proyecto (identifier) o el cliente de redmine_funcionalidades.
+            // Solo completa celdas inexistentes o sin estado: no pisa las cargadas (productivo, rechazado, etc.).
+            await pool.query(`
+                WITH pares AS (
+                    SELECT DISTINCT rel.cliente_id, rf.redmine_id AS funcionalidad_id
+                    FROM v_req_clientes_completos rc
+                    INNER JOIN redmine_funcionalidades rf ON (
+                        TRIM(rc.cf_92) = TRIM(rf.cliente)
+                        OR CAST(rf.redmine_id AS TEXT) = TRIM(rc.cf_92)
+                    )
+                    INNER JOIN (
+                        SELECT TRIM(ccr.cliente_redmine) AS cliente_redmine, MIN(c.id) AS cliente_id
+                        FROM cliente_cliente_redmine ccr
+                        INNER JOIN clientes c ON c.id = ccr.cliente_id
+                        GROUP BY TRIM(ccr.cliente_redmine)
+                    ) rel ON rel.cliente_redmine = TRIM(rc.cliente)
+                    WHERE rc.cf_91 = 'Si'
+                      AND TRIM(rc.cf_92) != ''
+                      AND TRIM(rc.cliente) != ''
+                ), sin_estado AS (
+                    UPDATE cliente_funcionalidad cf
+                    SET estado_comercial = 'interesado',
+                        updated_at = CURRENT_TIMESTAMP
+                    FROM pares p
+                    WHERE cf.cliente_id = p.cliente_id
+                      AND cf.funcionalidad_id = p.funcionalidad_id
+                      AND COALESCE(cf.estado_comercial, '') = ''
                 )
-                WHERE rc.cf_91 = 'Si'
-                  AND rc.cf_92 IS NOT NULL
-                  AND TRIM(rc.cf_92) != ''
-                  AND rc.cliente IS NOT NULL
-                  AND TRIM(rc.cliente) != ''
-            `;
-            
-            const resultReqClientes = await pool.query(queryReqClientes);
-            
-            if (resultReqClientes.rows.length === 0) {
-                return; // No hay req. clientes que cumplan los criterios
-            }
-            
-            console.log(`🔄 Actualizando ${resultReqClientes.rows.length} relaciones automáticas basadas en req. clientes`);
-            
-            // Para cada req. cliente, crear/actualizar la relación
-            for (const reqCliente of resultReqClientes.rows) {
-                try {
-                    // Buscar el cliente de la web desde el cliente_redmine
-                    const queryClienteWeb = `
-                        SELECT DISTINCT c.id AS cliente_id
-                        FROM clientes c
-                        INNER JOIN cliente_cliente_redmine ccr ON c.id = ccr.cliente_id
-                        WHERE TRIM(ccr.cliente_redmine) = TRIM($1)
-                        LIMIT 1
-                    `;
-                    
-                    const resultClienteWeb = await pool.query(queryClienteWeb, [reqCliente.cliente_redmine]);
-                    
-                    if (resultClienteWeb.rows.length === 0) {
-                        console.log(`⚠️ No se encontró cliente web para cliente_redmine: "${reqCliente.cliente_redmine}"`);
-                        continue;
-                    }
-                    
-                    const clienteId = resultClienteWeb.rows[0].cliente_id;
-                    const funcionalidadId = reqCliente.funcionalidad_redmine_id;
-                    
-                    // Verificar si ya existe una relación
-                    const queryRelacionExistente = `
-                        SELECT estado_comercial
-                        FROM cliente_funcionalidad
-                        WHERE cliente_id = $1 AND funcionalidad_id = $2
-                    `;
-                    
-                    const resultRelacionExistente = await pool.query(queryRelacionExistente, [clienteId, funcionalidadId]);
-                    
-                    // Solo crear/actualizar si no existe una relación o si está en NULL
-                    // No sobrescribir relaciones manuales existentes (productivo, rechazado, etc.)
-                    if (resultRelacionExistente.rows.length === 0) {
-                        // Crear relación automática como "interesado"
-                        await pool.query(`
-                            INSERT INTO cliente_funcionalidad (cliente_id, funcionalidad_id, estado_comercial)
-                            VALUES ($1, $2, 'interesado')
-                        `, [clienteId, funcionalidadId]);
-                        
-                        console.log(`✅ Relación automática creada: Cliente ${clienteId} - Funcionalidad ${funcionalidadId} (interesado)`);
-                    } else {
-                        const estadoActual = resultRelacionExistente.rows[0].estado_comercial;
-                        // Si la relación existe pero está en NULL, actualizarla a "interesado"
-                        // No sobrescribir estados manuales (productivo, rechazado, etc.)
-                        if (!estadoActual) {
-                            await pool.query(`
-                                UPDATE cliente_funcionalidad
-                                SET estado_comercial = 'interesado',
-                                    updated_at = CURRENT_TIMESTAMP
-                                WHERE cliente_id = $1 AND funcionalidad_id = $2
-                            `, [clienteId, funcionalidadId]);
-                            
-                            console.log(`✅ Relación automática actualizada: Cliente ${clienteId} - Funcionalidad ${funcionalidadId} (interesado)`);
-                        }
-                    }
-                } catch (error) {
-                    console.error(`❌ Error al procesar req. cliente con sponsor "${reqCliente.sponsor}":`, error.message);
-                }
-            }
+                INSERT INTO cliente_funcionalidad (cliente_id, funcionalidad_id, estado_comercial)
+                SELECT p.cliente_id, p.funcionalidad_id, 'interesado'
+                FROM pares p
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM cliente_funcionalidad cf
+                    WHERE cf.cliente_id = p.cliente_id AND cf.funcionalidad_id = p.funcionalidad_id
+                )
+            `);
         } catch (error) {
             console.error('Error al actualizar relaciones automáticas:', error);
             // No lanzar error para no interrumpir la obtención del mapa
@@ -695,4 +732,3 @@ class MapaModel {
 }
 
 module.exports = MapaModel;
-

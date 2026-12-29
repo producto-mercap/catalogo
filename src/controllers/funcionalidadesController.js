@@ -1,4 +1,5 @@
 const FuncionalidadModel = require('../models/FuncionalidadModel');
+const IDENTIFIER = require('../config/redmineIdentifier');
 
 /**
  * Renderizar página de funcionalidades
@@ -93,6 +94,14 @@ exports.detalle = async (req, res) => {
             }
         }
         
+        // Clientes con reventa en curso según la matriz
+        let clientesEnReventa = [];
+        try {
+            clientesEnReventa = await MapaModel.obtenerClientesEnReventa(funcionalidad.redmine_id);
+        } catch (error) {
+            console.error('Error al obtener clientes en reventa:', error);
+        }
+        
         // Obtener epics de la funcionalidad
         const EpicModel = require('../models/EpicModel');
         let epics = [];
@@ -117,6 +126,7 @@ exports.detalle = async (req, res) => {
             clientesFuncionalidad,
             todosLosClientes,
             proyectoCodigo,
+            clientesEnReventa,
             reqClientesInteresados,
             epics,
             totalHorasDedicadas,
@@ -347,6 +357,10 @@ exports.actualizarVersionClienteFuncionalidad = async (req, res) => {
             version
         );
 
+        if (!relacion) {
+            return res.status(404).json({ success: false, error: 'El cliente no tiene esta funcionalidad en la matriz' });
+        }
+
         res.json({
             success: true,
             relacion
@@ -473,3 +487,28 @@ exports.actualizarEpics = async (req, res) => {
     }
 };
 
+/**
+ * Guardar el proyecto de Redmine de un cliente para una funcionalidad. Acepta el identificador o la URL del proyecto.
+ */
+exports.actualizarProyectoRedmineCliente = async (req, res) => {
+    try {
+        const { id, clienteId } = req.params; // id = redmine_id de la funcionalidad
+        const texto = String(req.body.proyecto_redmine || '').trim();
+        const proyecto = texto.replace(/^https?:\/\/[^/]+\/projects\//i, '').replace(/[/?#].*$/, '');
+
+        if (texto && !IDENTIFIER.test(proyecto)) {
+            return res.status(400).json({ success: false, error: 'Ingresá la URL o el identificador de un proyecto de Redmine' });
+        }
+
+        const MapaModel = require('../models/MapaModel');
+        const guardado = await MapaModel.actualizarProyectoRedmine(parseInt(clienteId, 10), id, proyecto || null);
+        if (!guardado) {
+            return res.status(404).json({ success: false, error: 'El cliente no tiene esta funcionalidad en la matriz' });
+        }
+
+        res.json({ success: true, proyecto_redmine: proyecto || null });
+    } catch (error) {
+        console.error('Error al guardar el proyecto de Redmine del cliente:', error);
+        res.status(500).json({ success: false, error: 'Error al guardar el proyecto de Redmine' });
+    }
+};

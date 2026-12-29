@@ -1,0 +1,19 @@
+<%# Link de Redmine de un cliente en la funcionalidad, y campo para cargar el proyecto a mano (modo edición) %>
+<% if (cliente.proyecto) { %>
+    <a href="<%= `${redmineBaseUrl}/projects/${encodeURIComponent(cliente.proyecto)}` %>" target="_blank" rel="noopener noreferrer" style="margin-left: auto; color: var(--primary-color); text-decoration: none; font-size: 13px;">
+        Ver en Redmine
+    </a>
+<% } %>
+<% if (isAdmin) { %>
+    <div class="version-edit" style="display: none; width: 280px;<%= cliente.proyecto ? '' : ' margin-left: auto;' %>">
+        <input
+            type="text"
+            class="input"
+            value="<%= cliente.proyecto_redmine || '' %>"
+            placeholder="Proyecto de Redmine (URL o identificador)"
+            aria-label="Proyecto de Redmine de <%= cliente.nombre %>"
+            style="width: 100%; padding: 6px 10px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border-color);"
+            onchange="actualizarProyectoRedmineCliente(<%= cliente.id %>, this.value)"
+        />
+    </div>
+<% } %>

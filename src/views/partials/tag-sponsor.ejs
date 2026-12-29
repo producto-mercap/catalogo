@@ -1,0 +1,2 @@
+<%# Tag del cliente relacionado en Configuración; sin relación, el nombre de Redmine en gris. item: funcionalidad o requerimiento -%>
+<span class="client-tag sponsor-tag" style="<%= estiloTag(item.sponsor_color) %>" title="<%= (item.cliente || '').trim() %>"><%= (item.sponsor_nombre || item.cliente || item.proyecto_completo || '-').trim() %></span>

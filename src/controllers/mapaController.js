@@ -6,23 +6,11 @@ const MapaModel = require('../models/MapaModel');
 exports.index = async (req, res) => {
     try {
         const mapa = await MapaModel.obtenerMapa();
-        const estadisticas = await MapaModel.obtenerEstadisticas();
-        const topFuncionalidades = await MapaModel.obtenerTopFuncionalidades(5);
-        
-        // Si es admin, obtener todos los clientes con sus cliente_redmine
-        let clientesConRedmine = [];
-        if (req.isAdmin) {
-            const todosLosClientes = await MapaModel.obtenerTodosLosClientes();
-            clientesConRedmine = await Promise.all(
-                todosLosClientes.map(async (cliente) => {
-                    const clienteRedmine = await MapaModel.obtenerClienteRedminePorCliente(cliente.id);
-                    return {
-                        ...cliente,
-                        cliente_redmine: clienteRedmine
-                    };
-                })
-            );
-        }
+        // Después del mapa, que puede agregar relaciones que estas consultas cuentan
+        const [estadisticas, topFuncionalidades] = await Promise.all([
+            MapaModel.obtenerEstadisticas(),
+            MapaModel.obtenerTopFuncionalidades(5)
+        ]);
         
         res.render('pages/mapa', {
             title: 'Clientes',
@@ -32,8 +20,7 @@ exports.index = async (req, res) => {
             estadisticas,
             topFuncionalidades,
             activeMenu: 'mapa',
-            isAdmin: req.isAdmin || false,
-            clientesConRedmine: clientesConRedmine
+            isAdmin: req.isAdmin || false
         });
     } catch (error) {
         console.error('Error al cargar mapa:', error);

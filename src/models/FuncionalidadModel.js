@@ -1,4 +1,5 @@
 const { pool, transaction } = require('../config/database');
+const { COLUMNAS_SPONSOR, JOIN_SPONSOR } = require('../config/clienteSponsorSql');
 
 class FuncionalidadModel {
     /**
@@ -10,6 +11,7 @@ class FuncionalidadModel {
             let query = `
                 SELECT 
                     v.*,
+                    ${COLUMNAS_SPONSOR},
                     f.titulo_personalizado,
                     f.seccion,
                     f.descripcion,
@@ -20,6 +22,7 @@ class FuncionalidadModel {
                 FROM v_funcionalidades_completas v
                 LEFT JOIN funcionalidades f ON v.redmine_id = f.redmine_id
                 LEFT JOIN score s ON v.redmine_id = s.funcionalidad_id
+                ${JOIN_SPONSOR}
                 WHERE 1=1
             `;
             const params = [];
@@ -30,8 +33,9 @@ class FuncionalidadModel {
                 query += ` AND (
                     COALESCE(f.titulo_personalizado, v.titulo) ILIKE $${paramCount} OR 
                     v.titulo ILIKE $${paramCount} OR 
-                    v.descripcion ILIKE $${paramCount} OR 
+                    f.descripcion ILIKE $${paramCount} OR 
                     v.cliente ILIKE $${paramCount} OR 
+                    cs.nombre ILIKE $${paramCount} OR 
                     f.seccion ILIKE $${paramCount}
                 )`;
                 params.push(`%${filtros.busqueda}%`);
@@ -52,48 +56,40 @@ class FuncionalidadModel {
                 paramCount++;
             }
             
-            // Filtro por sponsor (usando cliente)
+            // Filtro por sponsor: nombre mostrado en el tag o nombre de Redmine
             if (filtros.sponsor) {
-                query += ` AND v.cliente = $${paramCount}`;
+                query += ` AND $${paramCount} IN (cs.nombre, v.cliente)`;
                 params.push(filtros.sponsor);
                 paramCount++;
             }
             
-            // Filtro por múltiples sponsors (usando cliente)
+            // Filtro por múltiples sponsors
             if (filtros.sponsors && filtros.sponsors.length > 0) {
-                query += ` AND v.cliente = ANY($${paramCount})`;
+                query += ` AND (cs.nombre = ANY($${paramCount}) OR v.cliente = ANY($${paramCount}))`;
                 params.push(filtros.sponsors);
                 paramCount++;
             }
 
             // Ordenamiento (por defecto: score_total DESC)
-            // Nota: 'sponsor' ahora se ordena por 'cliente'
             const ordenValido = ['titulo', 'score_total', 'monto', 'fecha_creacion', 'created_at', 'epic_redmine', 'sponsor', 'seccion', 'cliente'];
-            let orden = ordenValido.includes(filtros.orden) ? filtros.orden : 'score_total';
-            
-            // Mapear 'sponsor' a 'cliente' para ordenamiento
-            if (orden === 'sponsor') {
-                orden = 'cliente';
-            }
+            const orden = ordenValido.includes(filtros.orden) ? filtros.orden : 'score_total';
             
             const direccion = filtros.direccion === 'asc' ? 'ASC' : 'DESC';
             
-            // Manejar ordenamiento especial para score_total
-            if (orden === 'score_total') {
-                query += ` ORDER BY COALESCE(s.score_calculado, 0) ${direccion}`;
-            } else if (orden === 'created_at') {
-                // created_at está en la tabla funcionalidades, no en redmine_funcionalidades
-                query += ` ORDER BY COALESCE(f.created_at, v.fecha_creacion) ${direccion} NULLS LAST`;
-            } else if (orden === 'seccion') {
-                // seccion está en la tabla funcionalidades, no en redmine_funcionalidades
-                query += ` ORDER BY f.seccion ${direccion} NULLS LAST`;
-            } else if (orden === 'fecha_creacion') {
-                // fecha_creacion está en redmine_funcionalidades
-                query += ` ORDER BY v.${orden} ${direccion} NULLS LAST`;
-            } else {
-                // Intentar primero en v, luego en f
-                query += ` ORDER BY COALESCE(v.${orden}, f.${orden}) ${direccion} NULLS LAST`;
-            }
+            // Columna real de cada orden: lo de Redmine está en v y lo editable en f.
+            // Sin score va siempre al final (NULLS LAST), no como si tuviera 0.
+            const columnasOrden = {
+                titulo: 'COALESCE(f.titulo_personalizado, v.titulo)',
+                score_total: 's.score_calculado',
+                monto: 'f.monto',
+                fecha_creacion: 'v.fecha_creacion',
+                created_at: 'COALESCE(f.created_at, v.fecha_creacion)',
+                epic_redmine: 'v.redmine_id',
+                sponsor: 'COALESCE(cs.nombre, v.cliente)',
+                seccion: 'f.seccion',
+                cliente: 'v.cliente'
+            };
+            query += ` ORDER BY ${columnasOrden[orden]} ${direccion} NULLS LAST`;
 
             const result = await pool.query(query, params);
             return result.rows;
@@ -112,6 +108,7 @@ class FuncionalidadModel {
             const query = `
                 SELECT 
                     v.*,
+                    ${COLUMNAS_SPONSOR},
                     f.titulo_personalizado,
                     f.seccion,
                     f.descripcion,
@@ -125,6 +122,7 @@ class FuncionalidadModel {
                 FROM v_funcionalidades_completas v
                 LEFT JOIN funcionalidades f ON v.redmine_id = f.redmine_id
                 LEFT JOIN score s ON v.redmine_id = s.funcionalidad_id
+                ${JOIN_SPONSOR}
                 WHERE v.redmine_id = $1
             `;
             const result = await pool.query(query, [redmine_id]);
@@ -325,15 +323,16 @@ class FuncionalidadModel {
     }
     
     /**
-     * Obtener todos los sponsors únicos (usando cliente)
+     * Obtener todos los sponsors únicos (con el nombre mostrado en el tag)
      */
     static async obtenerSponsors() {
         try {
             const query = `
-                SELECT DISTINCT cliente AS sponsor
-                FROM v_funcionalidades_completas
-                WHERE cliente IS NOT NULL AND cliente != ''
-                ORDER BY cliente
+                SELECT DISTINCT COALESCE(cs.nombre, v.cliente) AS sponsor
+                FROM v_funcionalidades_completas v
+                ${JOIN_SPONSOR}
+                WHERE v.cliente IS NOT NULL AND v.cliente != ''
+                ORDER BY sponsor
             `;
             const result = await pool.query(query);
             return result.rows.map(row => row.sponsor);

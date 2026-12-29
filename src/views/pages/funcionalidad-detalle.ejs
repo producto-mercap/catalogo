@@ -52,14 +52,15 @@
                                         <% } %>
                                         
                                         <% 
-                                        let score = funcionalidad.score_calculado || funcionalidad.score_total || 0;
-                                        score = parseFloat(score) || 0;
+                                        const sinScore = funcionalidad.score_calculado === null || funcionalidad.score_calculado === undefined;
+                                        const score = parseFloat(funcionalidad.score_calculado) || 0;
                                         let scoreClass = 'score-low';
-                                        if (score > 6.50) scoreClass = 'score-high';
+                                        if (sinScore) scoreClass = 'score-none';
+                                        else if (score > 6.50) scoreClass = 'score-high';
                                         else if (score > 4) scoreClass = 'score-medium';
                                         %>
                                         <span class="score-badge <%= scoreClass %>">
-                                            ⭐ Score: <%= score.toFixed(1) %>
+                                            <%= sinScore ? 'Sin score' : '⭐ Score: ' + score.toFixed(1) %>
                                         </span>
                                     </div>
                                     
@@ -221,9 +222,11 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color: var(--primary-color);">
                                         <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
                                     </svg>
-                                    <span style="font-weight: 500; color: var(--text-primary);">
-                                        <%= funcionalidad.cliente || '-' %>
-                                    </span>
+                                    <% if (funcionalidad.cliente) { %>
+                                        <%- include('../partials/tag-sponsor', { item: funcionalidad }) %>
+                                    <% } else { %>
+                                        -
+                                    <% } %>
                                 </div>
                             </div>
                             
@@ -357,7 +360,7 @@
                                 <% clientesFuncionalidad.forEach(cliente => { %>
                                     <div style="display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 8px 12px; border-radius: 8px; background: #f8f9fa; border: 1px solid var(--border-color);">
                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span class="client-tag" style="margin: 0;">
+                                            <span class="client-tag sponsor-tag" style="<%= estiloTag(cliente.color) %>">
                                                 <%= cliente.nombre %>
                                             </span>
                                         </div>
@@ -380,9 +383,10 @@
                                                 value="<%= cliente.version || '' %>"
                                                 placeholder="Ej: 1.0, 2025.11, etc."
                                                 style="width: 100%; padding: 6px 10px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border-color);"
-                                                onblur="actualizarVersionClienteFuncionalidad(<%= cliente.id %>, this.value)"
+                                                onchange="actualizarVersionClienteFuncionalidad(<%= cliente.id %>, this.value)"
                                             />
                                         </div>
+                                        <%- include('../partials/cliente-redmine', { cliente }) %>
                                     </div>
                                 <% }) %>
                             </div>
@@ -396,6 +400,19 @@
                         <h2 style="font-size: 18px; font-weight: 600; margin-bottom: 12px; color: var(--text-primary);">
                             Interesados Reventa
                         </h2>
+                        <% const hayClientesEnReventa = typeof clientesEnReventa !== 'undefined' && clientesEnReventa.length > 0; %>
+                        <% if (hayClientesEnReventa) { %>
+                            <!-- Clientes con reventa en curso según la matriz -->
+                            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
+                                <% clientesEnReventa.forEach(cliente => { %>
+                                    <div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: #f8f9fa; border: 1px solid var(--border-color);">
+                                        <span class="client-tag sponsor-tag" style="<%= estiloTag(cliente.color) %>"><%= cliente.nombre %></span>
+                                        <span style="font-size: 13px; color: var(--text-secondary);"><%= cliente.estado.charAt(0).toUpperCase() + cliente.estado.slice(1) %></span>
+                                        <%- include('../partials/cliente-redmine', { cliente }) %>
+                                    </div>
+                                <% }) %>
+                            </div>
+                        <% } %>
                         <div>
                             <% if (typeof reqClientesInteresados !== 'undefined' && reqClientesInteresados.length > 0) { %>
                                 <% reqClientesInteresados.forEach(reqCliente => { %>
@@ -403,9 +420,7 @@
                                         <a href="/req-clientes/<%= reqCliente.redmine_id || reqCliente.id %>" style="text-decoration: none; color: var(--text-primary); display: block;">
                                             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
                                                 <% if (reqCliente.cliente || reqCliente.proyecto_completo) { %>
-                                                    <span class="client-tag" style="font-size: 12px; margin: 0;">
-                                                        <%= reqCliente.cliente || reqCliente.proyecto_completo %>
-                                                    </span>
+                                                    <%- include('../partials/tag-sponsor', { item: reqCliente }) %>
                                                     <span style="color: var(--text-secondary);">|</span>
                                                 <% } %>
                                                 <span style="font-weight: 500; color: var(--primary-color); font-size: 14px;">
@@ -415,8 +430,8 @@
                                         </a>
                                     </div>
                                 <% }) %>
-                            <% } else { %>
-                                <span style="color: var(--text-secondary); font-style: italic;">Sin requerimientos de clientes interesados</span>
+                            <% } else if (!hayClientesEnReventa) { %>
+                                <span style="color: var(--text-secondary); font-style: italic;">Sin clientes interesados</span>
                             <% } %>
                         </div>
                     </div>
@@ -769,6 +784,22 @@
                     clearInterval(parseInt(overlay.dataset.intervalo));
                 }
                 overlay.remove();
+            }
+        }
+
+        // Guardar el proyecto de Redmine de un cliente para esta funcionalidad
+        async function actualizarProyectoRedmineCliente(clienteId, proyecto) {
+            try {
+                const response = await fetch(`/funcionalidades/${encodeURIComponent(redmineId)}/clientes/${clienteId}/proyecto-redmine`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ proyecto_redmine: proyecto })
+                });
+                const data = await response.json();
+                if (!data.success) throw new Error(data.error || 'No se pudo guardar');
+            } catch (error) {
+                console.error('Error al guardar el proyecto de Redmine:', error);
+                alert('Error al guardar el proyecto de Redmine: ' + error.message);
             }
         }
 

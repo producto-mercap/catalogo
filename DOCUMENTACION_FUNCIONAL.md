@@ -165,7 +165,7 @@ Body: {
 
 ### Requerimientos de Clientes
 
-Seguimiento de solicitudes de clientes sincronizadas desde Redmine (tracker 29).
+Seguimiento de solicitudes de clientes sincronizadas desde Redmine (tracker 30, Análisis de Alto Nivel; los del tracker 29, Análisis de Factibilidad, son anteriores y ya no se sincronizan).
 
 #### Casos de Uso
 
@@ -502,7 +502,7 @@ Body: {
 POST /api/redmine/sincronizar-req-clientes
 Headers: Authorization (Admin requerido)
 Body: {
-  "tracker_id": "29",              // Opcional, default: 29
+  "tracker_id": "30",              // Opcional, default: 30
   "max_total": 100,                // Opcional, default: 100 (máx: 100)
   "status_id": "!6"                // Opcional, default: "!6" (excluye Cerrado)
 }
@@ -644,6 +644,7 @@ Relación muchos a muchos clientes-funcionalidades.
 - cliente_id (FK → clientes)
 - funcionalidad_id (FK → redmine_funcionalidades.redmine_id)
 - estado_comercial (productivo/interesado/rechazado/En desarrollo/Propuesta enviada/null)
+- proyecto_redmine (text, opcional: proyecto de Redmine del cliente para esa funcionalidad)
 ```
 
 ### Vistas

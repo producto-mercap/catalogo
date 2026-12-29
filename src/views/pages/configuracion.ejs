@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catalogo Unitrade</title>
+    <link rel="icon" type="image/x-icon" href="/images/logo.ico">
+    <link rel="stylesheet" href="/css/main.css?v=<%= Date.now() %>">
+</head>
+<body>
+    <!-- Header General -->
+    <header class="top-header">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <img src="/images/logo.png" alt="Logo" style="height: 28px; width: auto; display: block;" onerror="this.style.display='none';" />
+            <span onclick="window.location.href='/funcionalidades'" style="font-size: 16px; font-weight: 500; color: var(--text-secondary); font-family: 'Google Sans', 'Roboto', sans-serif; cursor: pointer;">Catálogo Unitrade</span>
+        </div>
+    </header>
+    
+    <div class="app-container" style="margin-top: 0;">
+        <%- include('../partials/sidebar', { activeMenu: 'configuracion' }) %>
+        
+        <div class="main-content">
+            <div class="content-area">
+                <div style="max-width: 960px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: var(--shadow); padding: 24px;">
+                    <h1 style="font-size: 20px; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">
+                        Clientes
+                    </h1>
+                    <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 16px;">
+                        El color se usa en los tags de sponsor y clientes de Funcionalidades. Con los nombres de Redmine relacionados, las reventas se marcan solas en la matriz de Clientes.
+                    </p>
+                    
+                    <% if (sinRelacionar.length > 0) { %>
+                        <div style="padding: 12px 16px; margin-bottom: 16px; background: #fef7e0; border-radius: 8px; font-size: 14px; color: var(--text-primary);">
+                            <strong>Sin relacionar:</strong> <%= sinRelacionar.join(', ') %>
+                        </div>
+                    <% } %>
+                    
+                    <% clientes.forEach(cliente => { %>
+                        <div class="relacion-cliente" data-cliente-id="<%= cliente.id %>" data-relaciones="<%= JSON.stringify(cliente.cliente_redmine) %>" style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--border-color);">
+                            <details class="selector-color" name="color-cliente" ontoggle="if (this.open) this.lastElementChild.scrollIntoView({ block: 'nearest' })">
+                                <summary class="muestra-color" title="Elegir color" aria-label="Color de <%= cliente.nombre %>" style="<%= estiloTag(cliente.color) %>"></summary>
+                                <div class="paleta-color">
+                                    <% colores.forEach(({ color, nombre }) => { %>
+                                        <button type="button" class="muestra-color elegir-color <%= color === cliente.color ? 'elegida' : '' %>" data-color="<%= color %>" title="<%= nombre %>" aria-label="<%= nombre %>" style="<%= estiloTag(color) %>"></button>
+                                    <% }) %>
+                                </div>
+                            </details>
+                            <div style="width: 120px; font-size: 14px; font-weight: 500; color: var(--text-primary);"><%= cliente.nombre %></div>
+                            <div style="flex: 1; min-width: 200px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
+                                <% cliente.cliente_redmine.forEach(nombre => { %>
+                                    <span class="client-tag sponsor-tag" style="<%= estiloTag(cliente.color) %>">
+                                        <%= nombre %>
+                                        <button type="button" class="quitar-relacion" data-nombre="<%= nombre %>" title="Quitar" aria-label="Quitar <%= nombre %>" style="background: none; border: none; cursor: pointer; padding: 0 0 0 6px; color: #d93025; font-size: 14px; font-weight: bold;">×</button>
+                                    </span>
+                                <% }) %>
+                                <% if (cliente.cliente_redmine.length === 0) { %>
+                                    <span style="font-size: 13px; color: var(--text-secondary); font-style: italic;">Sin relaciones</span>
+                                <% } %>
+                            </div>
+                            <% if (sinRelacionar.length > 0) { %>
+                                <select class="agregar-relacion" aria-label="Agregar nombre de Redmine a <%= cliente.nombre %>" style="width: 220px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color); font-size: 13px; background: white; cursor: pointer;">
+                                    <option value="">Agregar...</option>
+                                    <% sinRelacionar.forEach(nombre => { %>
+                                        <option value="<%= nombre %>"><%= nombre %></option>
+                                    <% }) %>
+                                </select>
+                            <% } %>
+                        </div>
+                    <% }) %>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/js/main.js"></script>
+    <script>
+        // Guarda un cambio y recarga para mostrar el resultado
+        async function guardar(url, datos) {
+            try {
+                const response = await fetch(url, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(datos)
+                });
+                const data = await response.json();
+                if (!data.success) throw new Error(data.error || 'No se pudo guardar');
+                window.location.reload();
+            } catch (error) {
+                console.error('Error al guardar:', error);
+                alert('Error al guardar: ' + error.message);
+            }
+        }
+        
+        // El endpoint recibe la lista completa de nombres de Redmine del cliente
+        function guardarRelaciones(fila, clientesRedmine) {
+            return guardar(`/mapa/clientes/${fila.dataset.clienteId}/cliente-redmine`, { clientesRedmine });
+        }
+        
+        document.querySelectorAll('.relacion-cliente').forEach(fila => {
+            const relaciones = JSON.parse(fila.dataset.relaciones);
+            
+            fila.querySelectorAll('.quitar-relacion').forEach(boton => {
+                boton.addEventListener('click', () => {
+                    const nombre = boton.dataset.nombre;
+                    if (confirm(`¿Quitar la relación con "${nombre}"?`)) {
+                        guardarRelaciones(fila, relaciones.filter(r => r !== nombre));
+                    }
+                });
+            });
+            
+            fila.querySelectorAll('.elegir-color').forEach(boton => {
+                boton.addEventListener('click', () => {
+                    guardar(`/configuracion/clientes/${fila.dataset.clienteId}/color`, { color: boton.dataset.color });
+                });
+            });
+            
+            const select = fila.querySelector('.agregar-relacion');
+            if (select) {
+                select.addEventListener('change', () => {
+                    if (select.value) guardarRelaciones(fila, [...relaciones, select.value]);
+                });
+            }
+        });
+    </script>
+</body>
+</html>

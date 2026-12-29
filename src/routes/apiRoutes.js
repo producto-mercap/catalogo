@@ -60,7 +60,7 @@ router.get('/funcionalidades/sugerencias', async (req, res) => {
             id: func.redmine_id || func.id,
             titulo: func.titulo || 'Sin título',
             seccion: func.seccion || '',
-            sponsor: func.sponsor || ''
+            cliente: func.sponsor_nombre || func.cliente || ''
         }));
         
         res.json({

@@ -1,4 +1,5 @@
 const { pool } = require('../config/database');
+const { COLUMNAS_SPONSOR, JOIN_SPONSOR } = require('../config/clienteSponsorSql');
 
 class ReqClientesModel {
     /**
@@ -10,6 +11,7 @@ class ReqClientesModel {
             let query = `
                 SELECT 
                     v.*,
+                    ${COLUMNAS_SPONSOR},
                     r.estado_epic,
                     r.inicio_epic,
                     r.fin_epic,
@@ -22,14 +24,15 @@ class ReqClientesModel {
                 LEFT JOIN redmine_req_clientes r ON v.redmine_id = r.redmine_id
                 LEFT JOIN req_clientes rc ON v.redmine_id = rc.redmine_id
                 LEFT JOIN score_backlog s ON v.redmine_id = s.funcionalidad_id
+                ${JOIN_SPONSOR}
                 WHERE 1=1
             `;
             const params = [];
             let paramCount = 1;
 
-            // Filtrar por oculto: por defecto no mostrar ocultos, a menos que mostrarOcultos esté activado
+            // Por defecto no mostrar los ocultos ni los cerrados en Redmine, a menos que mostrarOcultos esté activado
             if (!filtros.mostrarOcultos) {
-                query += ` AND (COALESCE(rc.oculto, FALSE) = FALSE)`;
+                query += ` AND (COALESCE(rc.oculto, FALSE) = FALSE) AND COALESCE(v.estado_redmine, '') <> 'Cerrado'`;
             }
 
             if (filtros.busqueda) {
@@ -85,6 +88,7 @@ class ReqClientesModel {
             const query = `
                 SELECT 
                     v.*,
+                    ${COLUMNAS_SPONSOR},
                     r.id_epic,
                     r.estado_epic,
                     r.inicio_epic,
@@ -100,6 +104,7 @@ class ReqClientesModel {
                 LEFT JOIN redmine_req_clientes r ON v.redmine_id = r.redmine_id
                 LEFT JOIN req_clientes rc ON v.redmine_id = rc.redmine_id
                 LEFT JOIN score_backlog s ON v.redmine_id = s.funcionalidad_id
+                ${JOIN_SPONSOR}
                 WHERE v.redmine_id = $1
             `;
             const result = await pool.query(query, [redmine_id]);
@@ -250,10 +255,12 @@ class ReqClientesModel {
             const query = `
                 SELECT 
                     v.*,
+                    ${COLUMNAS_SPONSOR},
                     s.score_calculado,
                     COALESCE(s.score_calculado, 0) AS score_total
                 FROM v_req_clientes_completos v
                 LEFT JOIN score_backlog s ON v.redmine_id = s.funcionalidad_id
+                ${JOIN_SPONSOR}
                 WHERE TRIM(v.cf_92) = TRIM($1)
                 ORDER BY v.titulo ASC
             `;

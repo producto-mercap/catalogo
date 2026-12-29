@@ -100,6 +100,7 @@ catalogo/
 │       │   ├── funcionalidad-detalle.ejs
 │       │   ├── score.ejs
 │       │   ├── mapa.ejs
+│       │   ├── configuracion.ejs      # Color de tag y nombres en Redmine de cada cliente (solo admin, /configuracion)
 │       │   ├── proyectos-internos.ejs
 │       │   ├── req-clientes.ejs
 │       │   ├── ideas-mejoras.ejs
@@ -164,7 +165,7 @@ GET /issues.json
 **Parámetros de Query**:
 - `project_id` (string) - ID o identifier del proyecto (ej: `ut-bancor`, `ut-mercap`)
 - `status_id` (string) - ID del estado (`*` para todos, `8` para específico)
-- `tracker_id` (string, opcional) - ID del tracker (ej: `10` para Epic, `19` para Proyecto Interno, `29` para Req Cliente)
+- `tracker_id` (string, opcional) - ID del tracker (ej: `10` para Epic, `19` para Proyecto Interno, `30` para Análisis de Alto Nivel (Req Cliente))
 - `limit` (number) - Límite de resultados (máximo recomendado: 100 por request)
 - `offset` (number) - Offset para paginación
 - `cf_XX` (string, opcional) - Custom field ID para filtrar (ej: `cf_23` para Services-ID)
@@ -352,7 +353,7 @@ La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
 ```javascript
 {
     project_id: 'ut',            // Proyecto principal (default: 'ut')
-    tracker_id: '29',            // Tracker Req Cliente (default: '29')
+    tracker_id: '30',            // Tracker Análisis de Alto Nivel (default: '30')
     status_id: '*',              // Estado
     limit: 100                    // Límite (máximo: 100)
 }
@@ -360,7 +361,7 @@ La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
 
 **Filtros Aplicados**:
 - `project_id = 'ut'` - Proyecto principal
-- `tracker_id = '29'` - Solo requerimientos de clientes
+- `tracker_id = '30'` - Solo requerimientos de clientes (Análisis de Alto Nivel)
 
 ---
 
@@ -380,6 +381,7 @@ La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
    - Extrae `cliente` desde `titulo` del proyecto (antes de `|`)
    - Ejemplo: `"UT Bancor | Proyecto"` → `cliente = "UT Bancor"`
    - Normaliza `reventa` desde custom field 93 (`Si`/`No`/`null`)
+   - Reventa con "Proyecto Original" cargado en el proyecto: pone al cliente en `En desarrollo` en la funcionalidad original (solo avanza: reemplaza vacío, `interesado`, `rechazado` y `Propuesta enviada`, no pisa `productivo`) y no crea una funcionalidad propia. Si el original no está en el catálogo o el cliente no tiene una relación única en el mapa, se guarda como funcionalidad propia
 
 3. **Límites**:
    - Máximo 100 proyectos por sincronización (configurable con `REDMINE_SYNC_LIMIT`)
@@ -414,7 +416,7 @@ La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
 
 **Filtros Aplicados**:
 1. **Proyecto**: `project_id = 'ut'` (proyecto principal)
-2. **Tracker**: `tracker_id = '29'` (Requerimiento de Cliente)
+2. **Tracker**: `tracker_id = '30'` (Análisis de Alto Nivel; los del tracker 29, Análisis de Factibilidad, son anteriores y ya no se sincronizan)
 3. **Estado**: `status_id = '*'` (todos los estados)
 
 **Validaciones**:
@@ -500,7 +502,7 @@ La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
 
 #### Tabla: `redmine_req_clientes`
 
-**Origen**: Issues de tipo Requerimiento de Cliente del proyecto `ut`
+**Origen**: Issues de tipo Análisis de Alto Nivel del proyecto `ut`
 
 **Columnas**:
 - `redmine_id` (INTEGER, PRIMARY KEY) - ID del issue
@@ -909,20 +911,21 @@ POST /api/redmine/sincronizar-req-clientes
 **Body**:
 ```json
 {
-    "tracker_id": "29",            // Opcional (default: '29')
+    "tracker_id": "30",            // Opcional (default: '30')
     "max_total": 100               // Opcional (default: 100, max: 100)
 }
 ```
 
 **Proceso**:
-1. Obtiene issues del proyecto `ut` con tracker `29` (Requerimiento de Cliente)
+1. Obtiene issues del proyecto `ut` con tracker `30` (Análisis de Alto Nivel)
 2. Valida y omite:
    - Proyectos de mantenimiento (`UT Mercap | Mantenimiento`)
    - Proyectos que ya existen en `redmine_funcionalidades`
 3. Mapea issues a formato de requerimientos
 4. Inserta/actualiza en `redmine_req_clientes`
 5. Crea requerimientos vacíos en `req_clientes` para issues nuevos
-6. **NO actualiza** requerimientos existentes
+6. Vuelve a consultar los guardados que no figuran cerrados y no vinieron en la consulta, y actualiza su `estado_redmine` (la pantalla no muestra los cerrados, salvo con "Mostrar ocultos y cerrados")
+7. **NO actualiza** los datos editables de `req_clientes`
 
 **Respuesta**:
 ```json
@@ -972,7 +975,10 @@ GET /funcionalidades/:id
 - Datos editables (con modo edición)
 - Epics relacionados
 - Clientes productivos
-- Requerimientos de clientes interesados
+- Interesados Reventa: clientes de la matriz en estado `interesado`, `Propuesta enviada` o `En desarrollo`, y requerimientos de clientes con esta funcionalidad como Proyecto Original
+- Link de Redmine por cliente: `cliente_funcionalidad.proyecto_redmine` (lo completa la sincronización de reventas o se carga a mano en modo edición, solo admin); si está vacío, el proyecto de la funcionalidad cuando el cliente es el sponsor; si no, sin link. Se guarda con `PUT /funcionalidades/:id/clientes/:clienteId/proyecto-redmine` (`{ "proyecto_redmine": "identifier o URL" }`, vacío lo borra)
+- Color de los tags de sponsor y clientes: `clientes.color`, elegido en Configuración con `PUT /configuracion/clientes/:clienteId/color` (`{ "color": "#RRGGBB" }`, solo admin y solo los de `src/config/coloresCliente.js`). Al mostrarlo, `src/config/estiloTagCliente.js` aclara el fondo y calcula el texto oscuro del mismo tono. El tag de sponsor (Funcionalidades y Req. Clientes) muestra el nombre del cliente relacionado en Configuración (`src/config/clienteSponsorSql.js`); sin relación, el nombre de Redmine en gris. El filtro, el orden y el buscador de Funcionalidades usan ese nombre y siguen aceptando el de Redmine
+- **Migración requerida antes del deploy:** `ALTER TABLE cliente_funcionalidad ADD COLUMN IF NOT EXISTS proyecto_redmine TEXT;`
 
 #### Actualizar Funcionalidad
 ```

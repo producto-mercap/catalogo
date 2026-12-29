@@ -1,8 +1,25 @@
 // Servicio para sincronizar datos de Redmine con la base de datos local
 const { pool, query, transaction } = require('../config/database');
 const redmineService = require('./redmineDirectService');
+const MapaModel = require('../models/MapaModel');
 
 const MAX_PROJECT_SYNC = 100;
+
+/**
+ * Vincular un proyecto de reventa a la funcionalidad de su Proyecto Original: si ya es proyecto, la venta
+ * está cerrada, así que la celda del cliente pasa a «En desarrollo» (solo avanza: no pisa «productivo»).
+ * @returns {Promise<boolean>} - false si el original no está en el catálogo o el cliente no tiene una relación única en el mapa
+ */
+async function vincularReventa(proyecto) {
+    if (!proyecto.cliente) return false;
+    const resultado = await MapaModel.aplicarEstadoDesdeRedmine({
+        funcionalidadId: proyecto.proyecto_original,
+        clientesRedmine: [proyecto.cliente],
+        estado: 'En desarrollo',
+        proyectoRedmine: proyecto.redmine_id
+    });
+    return resultado.applied || resultado.reason === 'estado_igual_o_mas_avanzado';
+}
 
 /**
  * Sincronizar issues de Redmine a la base de datos local
@@ -60,8 +77,24 @@ async function sincronizarRedmine(project_id = null, tracker_id = null, maxTotal
         let insertados = 0;
         let actualizados = 0;
 
-        for (const proyecto of proyectosMapeados) {
+        // Las reventas con Proyecto Original van al final, para que el original ya esté guardado
+        const esReventaConOriginal = p => p.reventa === 'Si' && p.proyecto_original && p.proyecto_original !== p.redmine_id;
+        const proyectosOrdenados = [
+            ...proyectosMapeados.filter(p => !esReventaConOriginal(p)),
+            ...proyectosMapeados.filter(esReventaConOriginal)
+        ];
+
+        for (const proyecto of proyectosOrdenados) {
             try {
+                // Reventa vinculada a su original: no se guarda como funcionalidad propia
+                if (esReventaConOriginal(proyecto)) {
+                    if (await vincularReventa(proyecto)) {
+                        console.log(`🔗 Reventa ${proyecto.redmine_id} vinculada a ${proyecto.proyecto_original}`);
+                        continue;
+                    }
+                    console.log(`⚠️ Reventa ${proyecto.redmine_id} sin vincular (falta el original en el catálogo o la relación del cliente): queda como funcionalidad propia`);
+                }
+
                 const result = await query(`
                     INSERT INTO redmine_funcionalidades (
                         redmine_id, titulo, cliente, fecha_creacion, reventa, 
@@ -360,15 +393,52 @@ async function obtenerEstadoSincronizacion() {
 }
 
 /**
+ * Actualizar el estado de los requerimientos guardados que no figuran cerrados y no vinieron en la sincronización:
+ * al cerrarse en Redmine dejan de llegar y quedarían como abiertos para siempre.
+ * @param {Array<number>} idsRecibidos - issues que ya devolvió Redmine en esta sincronización
+ * @returns {Promise<number>} - Cantidad de requerimientos cuyo estado cambió
+ */
+async function actualizarEstadoReqGuardados(idsRecibidos) {
+    const guardados = await query(`
+        SELECT redmine_id
+        FROM redmine_req_clientes
+        WHERE COALESCE(estado_redmine, '') <> 'Cerrado' AND redmine_id <> ALL($1::int[])
+    `, [idsRecibidos]);
+    const ids = guardados.rows.map(fila => fila.redmine_id);
+
+    let cambiados = 0;
+    for (let i = 0; i < ids.length; i += 100) {
+        const issues = await redmineService.obtenerIssuesReqClientes({ issue_ids: ids.slice(i, i + 100) });
+        const faltantes = ids.slice(i, i + 100).filter(id => !issues.some(issue => issue.redmine_id === id));
+        if (faltantes.length) {
+            console.log(`⚠️ Redmine no devolvió estos requerimientos guardados (quedan como están): ${faltantes.join(', ')}`);
+        }
+        for (const issue of issues) {
+            const result = await query(`
+                UPDATE redmine_req_clientes
+                SET estado_redmine = $2, sincronizado_en = CURRENT_TIMESTAMP
+                FROM (SELECT estado_redmine AS anterior FROM redmine_req_clientes WHERE redmine_id = $1) previo
+                WHERE redmine_id = $1
+                RETURNING previo.anterior IS DISTINCT FROM $2 AS cambio
+            `, [issue.redmine_id, issue.estado_redmine]);
+            if (result.rows[0]?.cambio) cambiados++;
+        }
+    }
+
+    console.log(`🔄 Estado de requerimientos guardados: ${ids.length} revisados, ${cambiados} actualizados`);
+    return cambiados;
+}
+
+/**
  * Sincronizar issues de Requerimientos de Clientes desde Redmine
  * ⚠️ SOLO CONSULTAS - No se realizan modificaciones en Redmine
- * @param {string} tracker_id - ID del tracker (opcional, default 29)
+ * @param {string} tracker_id - ID del tracker (opcional, default TRACKER_REQ_CLIENTES)
  * @param {number} maxTotal - Límite máximo de issues a sincronizar (null = sin límite)
  * @returns {Promise<Object>} - Resultado de la sincronización
  */
 async function sincronizarReqClientes(tracker_id = null, maxTotal = null) {
     const REQ_CLIENTES_PROJECT_ID = 'ut';
-    const DEFAULT_TRACKER_ID = '29';
+    const DEFAULT_TRACKER_ID = redmineService.TRACKER_REQ_CLIENTES;
     // Excluir estado "Cerrado" (id=6) - trae todos los demás estados
     const DEFAULT_STATUS_ID = '!6';
     
@@ -400,6 +470,12 @@ async function sincronizarReqClientes(tracker_id = null, maxTotal = null) {
             status_id: DEFAULT_STATUS_ID,
             limit: limitFinal
         });
+        let estadosActualizados = 0;
+        try {
+            estadosActualizados = await actualizarEstadoReqGuardados(issuesMapeados.map(issue => issue.redmine_id));
+        } catch (error) {
+            console.error('❌ Error al actualizar el estado de los requerimientos guardados:', error.message);
+        }
         
         if (issuesMapeados.length === 0) {
             console.log('⚠️ No se encontraron issues para sincronizar');
@@ -543,6 +619,7 @@ async function sincronizarReqClientes(tracker_id = null, maxTotal = null) {
                 insertados,
                 actualizados,
                 omitidos,
+                estados_actualizados: estadosActualizados,
                 total: issuesMapeados.length
             },
             req_clientes: {

@@ -30,6 +30,8 @@ function redmineHeaders() {
 
 // Configuración para sincronización de proyectos (catálogo)
 const REDMINE_PROJECTS_MAX_LIMIT = 100;
+// Tracker de los requerimientos de clientes: 30 = Análisis de Alto Nivel (reemplaza a 29 = Análisis de Factibilidad)
+const TRACKER_REQ_CLIENTES = '30';
 const REDMINE_PROJECT_PRODUCT_FILTER = process.env.REDMINE_PROJECT_PRODUCT_FILTER || 'Unitrade';
 const REDMINE_PROJECT_CATALOG_FILTER = process.env.REDMINE_PROJECT_CATALOG_FILTER || '1';
 const REDMINE_CUSTOM_FIELD_CLIENTE_ID = parseInt(process.env.REDMINE_CUSTOM_FIELD_CLIENTE_ID || '20', 10);
@@ -346,7 +348,7 @@ function mapearIssueReqClientes(issue) {
         'Análisis de Factibilidad para: '
     ];
     for (const prefijo of prefijos) {
-        if (titulo.startsWith(prefijo)) {
+        if (titulo.toLowerCase().startsWith(prefijo.toLowerCase())) {
             titulo = titulo.substring(prefijo.length).trim();
             break; // Solo eliminar el primer prefijo que coincida
         }
@@ -405,6 +407,8 @@ function normalizarReventa(valor) {
 function mapearProyecto(proyecto) {
     const customFields = proyecto.custom_fields || [];
     const reventa = extraerCustomField(customFields, REDMINE_CUSTOM_FIELD_REVENTA_ID) || extraerCustomField(customFields, 'Es Reventa');
+    // En proyectos se busca por nombre: el CF 100 «Proyecto Original» es de issues.
+    const proyectoOriginal = customFields.find(cf => String(cf.name).trim().toLowerCase() === 'proyecto original')?.value;
     
     const titulo = proyecto.name || 'Sin título';
     
@@ -432,6 +436,7 @@ function mapearProyecto(proyecto) {
         cliente: cliente, // Cliente truncado desde titulo (se usa como sponsor)
         fecha_creacion: proyecto.created_on || null,
         reventa: normalizarReventa(reventa),
+        proyecto_original: String(proyectoOriginal || '').trim().replace(/^#/, '') || null,
         total_spent_hours: null // No aplica para proyectos
     };
 }
@@ -662,15 +667,16 @@ async function obtenerIssuesProyectosInternos(options = {}) {
  * ⚠️ SOLO PARA CONSULTAS (READ-ONLY)
  * @param {Object} options
  * @param {string} options.project_id - ID o identifier del proyecto (default 'ut')
- * @param {string} options.tracker_id - Tracker ID (default 29)
+ * @param {string} options.tracker_id - Tracker ID (default TRACKER_REQ_CLIENTES)
  * @param {string} options.status_id - Estado (default '!6' = excluye Cerrado)
+ * @param {Array<number>} options.issue_ids - Traer estos issues (máx. 100) en cualquier estado, sin filtrar por proyecto ni tracker
  * @param {number} options.limit - Límite (max 100)
  */
 async function obtenerIssuesReqClientes(options = {}) {
     validarCredenciales();
 
     const projectId = options.project_id || 'ut';
-    const trackerId = options.tracker_id || '29';
+    const trackerId = options.tracker_id || TRACKER_REQ_CLIENTES;
     // Por defecto excluir estado "Cerrado" (id=6) - trae todos los demás estados
     const statusId = options.status_id || '!6';
     const limit = Math.min(options.limit || 100, 100);
@@ -681,6 +687,12 @@ async function obtenerIssuesReqClientes(options = {}) {
         status_id: statusId,
         limit: limit.toString()
     });
+    if (options.issue_ids) {
+        params.delete('project_id');
+        params.delete('tracker_id');
+        params.set('status_id', '*');
+        params.set('issue_id', options.issue_ids.join(','));
+    }
 
     const baseUrl = REDMINE_URL.replace(/\/+$/, '');
     const url = `${baseUrl}/issues.json?${params.toString()}`;
@@ -997,6 +1009,7 @@ async function listarProyectos(limit = null) {
 }
 
 module.exports = {
+    TRACKER_REQ_CLIENTES,
     obtenerIssues,
     obtenerTodosLosIssues,
     obtenerIssuesMapeados,

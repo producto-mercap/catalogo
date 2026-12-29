@@ -114,7 +114,7 @@
                                 onchange="toggleMostrarOcultos()"
                                 style="cursor: pointer; width: 18px; height: 18px;"
                             />
-                            <span style="font-size: 13px; color: var(--text-secondary);">Mostrar ocultos</span>
+                            <span style="font-size: 13px; color: var(--text-secondary);">Mostrar ocultos y cerrados</span>
                         </label>
                     <% } %>
                 </div>
@@ -201,7 +201,7 @@
                                 %>
                                 <!-- Columna 1: Cliente (nuevo, pequeña) -->
                                 <div class="item-text desktop-only">
-                                    <%= requerimiento.cliente || '-' %>
+                                    <% if (requerimiento.cliente) { %><%- include('../partials/tag-sponsor', { item: requerimiento }) %><% } else { %>-<% } %>
                                 </div>
                                 <!-- Columna 2: Título (agrandada por grid, sigue siendo la principal) -->
                                 <div class="item-title">
@@ -292,6 +292,10 @@
                                             </svg>
                                             <%= requerimiento.seccion %>
                                         </span>
+                                    <% } %>
+
+                                    <% if (requerimiento.cliente) { %>
+                                        <%- include('../partials/tag-sponsor', { item: requerimiento }) %>
                                     <% } %>
                                     
                                     <% 

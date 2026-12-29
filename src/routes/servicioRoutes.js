@@ -4,7 +4,7 @@ const MapaModel = require('../models/MapaModel');
 const FuncionalidadModel = require('../models/FuncionalidadModel');
 
 // Mismo formato que el identifier de un proyecto de Redmine, que es el id de la funcionalidad en el catálogo.
-const IDENTIFIER = /^[a-z][a-z0-9_-]{0,99}$/;
+const IDENTIFIER = require('../config/redmineIdentifier');
 
 /**
  * Clientes marcados como «interesado» en una funcionalidad.

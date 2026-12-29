@@ -711,7 +711,7 @@ select.btn:focus {
 
 .list-header {
     display: grid;
-    grid-template-columns: 100px 2fr 150px 100px 120px 80px;
+    grid-template-columns: 150px 2fr 150px 100px 120px 80px;
     gap: 12px;
     padding: 16px 24px;
     background: var(--hover-bg);
@@ -950,7 +950,7 @@ select.btn:focus {
 
 .list-item {
     display: grid;
-    grid-template-columns: 100px 2fr 150px 100px 120px 80px;
+    grid-template-columns: 150px 2fr 150px 100px 120px 80px;
     gap: 12px;
     padding: 16px 24px;
     border-bottom: 1px solid var(--border-color);
@@ -1038,6 +1038,18 @@ select.btn:focus {
     font-weight: 500;
 }
 
+/* Sponsor como tag, en un solo renglón */
+.list-item > .item-text.sponsor-cell {
+    width: 150px;
+    max-width: 150px;
+}
+
+.sponsor-cell > .sponsor-tag {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* Columna sección - ancho fijo, centrado (tercera columna) */
 .list-item > .item-text:nth-child(3) {
     font-size: 12px;
@@ -1108,6 +1120,72 @@ select.btn:focus {
     color: var(--primary-color);
     margin-right: 4px;
     margin-bottom: 4px;
+}
+
+/* Mismo estilo que .score-badge; fondo y texto salen de config/estiloTagCliente.js */
+.client-tag.sponsor-tag {
+    margin: 0;
+    padding: 4px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: #f1f3f4;
+    color: #3c4043;
+}
+
+/* Selector de color del cliente (Configuración) */
+.selector-color {
+    position: relative;
+}
+
+.selector-color summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.selector-color summary::-webkit-details-marker {
+    display: none;
+}
+
+.muestra-color {
+    display: block;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    background: #f1f3f4;
+    cursor: pointer;
+}
+
+.muestra-color.elegida {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+}
+
+.paleta-color {
+    position: absolute;
+    top: 32px;
+    left: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(6, 24px);
+    gap: 8px;
+    padding: 12px;
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+}
+
+@media (max-width: 768px) {
+    .paleta-color {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 2000;
+    }
 }
 
 .client-tags-container {
@@ -1257,6 +1335,12 @@ select.btn:focus {
 .score-low {
     background: #fce8e6;
     color: #d93025;
+}
+
+.score-none {
+    background: #f1f3f4;
+    color: #5f6368;
+    white-space: nowrap;
 }
 
 /* Estado comercial */

@@ -51,6 +51,7 @@ app.use(session({
 // Configuración de vistas (EJS)
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.locals.estiloTag = require('./config/estiloTagCliente');
 // Deshabilitar cache de vistas en desarrollo
 if (process.env.NODE_ENV !== 'production') {
     app.set('view cache', false);
@@ -161,6 +162,7 @@ const redmineRoutes = require('./routes/redmineRoutes');
 const proyectosInternosRoutes = require('./routes/proyectosInternosRoutes');
 const ideasMejorasRoutes = require('./routes/ideasMejorasRoutes');
 const reqClientesRoutes = require('./routes/reqClientesRoutes');
+const configuracionRoutes = require('./routes/configuracionRoutes');
 const authRoutes = require('./routes/authRoutes');
 
 // Rutas públicas
@@ -183,6 +185,7 @@ app.use('/backlog-proyectos', requireAuth, (req, res) => {
 });
 app.use('/req-clientes', requireAuth, reqClientesRoutes);
 app.use('/ideas-mejoras', requireAuth, ideasMejorasRoutes);
+app.use('/configuracion', requireAuth, configuracionRoutes);
 app.use('/api', requireAuth, apiRoutes);
 app.use('/api/redmine', requireAuth, redmineRoutes);
 
