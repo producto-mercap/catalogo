@@ -8,23 +8,13 @@
     <link rel="stylesheet" href="/css/main.css?v=<%= Date.now() %>">
 </head>
 <body>
-    <!-- Header General -->
-    <header class="top-header">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <img src="/images/logo.png" alt="Logo" style="height: 28px; width: auto; display: block;" onerror="this.style.display='none';" />
-            <span style="font-size: 16px; font-weight: 500; color: var(--text-secondary); font-family: 'Google Sans', 'Roboto', sans-serif;">Catálogo Unitrade</span>
-        </div>
-    </header>
-    
-    <div class="app-container" style="margin-top: 0;">
+    <div class="app-container">
         <%- include('../partials/sidebar', { activeMenu: 'req-clientes' }) %>
         
         <div class="main-content" style="position: relative;">
-            <!-- Imagen de fondo con opacidad -->
-            <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; opacity: 0.2; background-image: url('/images/cover.png'); background-size: cover; background-position: center; background-repeat: no-repeat; pointer-events: none;"></div>
             <div class="content-area" style="position: relative; z-index: 1;">
                 <!-- Botón volver -->
-                <div style="margin-bottom: 24px;">
+                <div class="detalle-volver" style="margin-bottom: 24px;">
                     <button onclick="history.back()" class="button button-secondary">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
@@ -37,8 +27,8 @@
                 <div class="card" style="max-width: 1000px; margin: 0 auto;">
                     <!-- Header -->
                     <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 24px; margin-bottom: 24px;">
-                        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;">
-                            <div style="flex: 1;">
+                        <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px 24px;">
+                            <div style="flex: 1 1 280px; min-width: 0;">
                                 <h1 style="font-size: 20px; font-weight: 500; color: var(--text-primary); margin-bottom: 12px;">
                                     <%= requerimiento.titulo %>
                                 </h1>
@@ -99,7 +89,7 @@
                                 </div>
                             </div>
                             
-                            <div style="text-align: right; display: flex; gap: 12px; justify-content: flex-end;">
+                            <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end;">
                                 <% if (isAdmin) { %>
                                     <button onclick="actualizarEpic()" class="button button-secondary" id="btnActualizar" <%= !requerimiento.id_epic ? 'style="display: none;"' : '' %>>
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
@@ -145,7 +135,7 @@
                     </div>
                     
                     <!-- Información general -->
-                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 32px; max-width: 1200px; margin-left: auto; margin-right: auto; align-items: start;">
+                    <div class="detalle-datos" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 32px; max-width: 1200px; margin-left: auto; margin-right: auto; align-items: start;">
                         <!-- Columna 1: Sección, Fecha de creación, Estado -->
                         <div>
                             <div style="min-height: 60px; margin-bottom: 24px;">

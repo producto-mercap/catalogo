@@ -12,7 +12,7 @@
         <%- include('../partials/sidebar', { activeMenu: '' }) %>
         
         <div class="main-content">
-            <%- include('../partials/header') %>
+            <%- include('../partials/topbar', { placeholder: 'Buscar en Funcionalidades', sugerencias: '/api/funcionalidades/sugerencias', destino: '/funcionalidades', sync: { funcion: 'sincronizarRedmine', permitido: true } }) %>
             
             <div class="content-area">
                 <div class="empty-state">

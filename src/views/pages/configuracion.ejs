@@ -8,15 +8,7 @@
     <link rel="stylesheet" href="/css/main.css?v=<%= Date.now() %>">
 </head>
 <body>
-    <!-- Header General -->
-    <header class="top-header">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <img src="/images/logo.png" alt="Logo" style="height: 28px; width: auto; display: block;" onerror="this.style.display='none';" />
-            <span onclick="window.location.href='/funcionalidades'" style="font-size: 16px; font-weight: 500; color: var(--text-secondary); font-family: 'Google Sans', 'Roboto', sans-serif; cursor: pointer;">Catálogo Unitrade</span>
-        </div>
-    </header>
-    
-    <div class="app-container" style="margin-top: 0;">
+    <div class="app-container">
         <%- include('../partials/sidebar', { activeMenu: 'configuracion' }) %>
         
         <div class="main-content">

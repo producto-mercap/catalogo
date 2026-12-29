@@ -38,151 +38,71 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Toggle filter dropdowns
-function toggleFilterSecciones(buttonElement) {
-    const dropdown = document.getElementById('filterSecciones');
-    const sponsorsDropdown = document.getElementById('filterSponsors');
-    
-    // Cerrar otros dropdowns
-    if (sponsorsDropdown) {
-        sponsorsDropdown.style.display = 'none';
-    }
-    
-    if (dropdown) {
-        const isVisible = dropdown.style.display === 'block';
-        
-        if (isVisible) {
-            dropdown.style.display = 'none';
-        } else {
-            // Obtener el botón que disparó el evento
-            const button = buttonElement || document.querySelector('button[onclick*="toggleFilterSecciones"]');
-            if (button) {
-                const rect = button.getBoundingClientRect();
-                dropdown.style.position = 'fixed';
-                dropdown.style.top = (rect.bottom + 4) + 'px';
-                dropdown.style.left = rect.left + 'px';
-                dropdown.style.zIndex = '10000';
-                dropdown.style.background = 'white';
-            }
-            dropdown.style.display = 'block';
-        }
-    }
-}
-
-function toggleFilterSponsors(buttonElement) {
-    const dropdown = document.getElementById('filterSponsors');
-    const seccionesDropdown = document.getElementById('filterSecciones');
-    
-    // Cerrar otros dropdowns
-    if (seccionesDropdown) {
-        seccionesDropdown.style.display = 'none';
-    }
-    
-    if (dropdown) {
-        const isVisible = dropdown.style.display === 'block';
-        
-        if (isVisible) {
-            dropdown.style.display = 'none';
-        } else {
-            // Obtener el botón que disparó el evento
-            const button = buttonElement || document.querySelector('button[onclick*="toggleFilterSponsors"]');
-            if (button) {
-                const rect = button.getBoundingClientRect();
-                dropdown.style.position = 'fixed';
-                dropdown.style.top = (rect.bottom + 4) + 'px';
-                dropdown.style.left = rect.left + 'px';
-                dropdown.style.zIndex = '10000';
-                dropdown.style.background = 'white';
-            }
-            dropdown.style.display = 'block';
-        }
-    }
-}
-
-// Cerrar dropdowns al hacer clic fuera
-document.addEventListener('click', function(event) {
-    const filterDropdowns = document.querySelectorAll('.filter-dropdown');
-    const filterButtons = document.querySelectorAll('.filter-btn');
-    
-    let clickedInside = false;
-    
-    filterButtons.forEach(button => {
-        if (button.contains(event.target)) {
-            clickedInside = true;
-        }
+// Menú lateral en pantallas chicas
+document.addEventListener('DOMContentLoaded', () => {
+    const boton = document.getElementById('menuMovil');
+    if (!boton) return;
+    const alternar = abierto => {
+        document.body.classList.toggle('menu-abierto', abierto);
+        boton.setAttribute('aria-expanded', abierto);
+    };
+    boton.addEventListener('click', () => alternar(!document.body.classList.contains('menu-abierto')));
+    document.getElementById('menuFondo').addEventListener('click', () => alternar(false));
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') alternar(false);
     });
-    
-    filterDropdowns.forEach(dropdown => {
-        if (dropdown.contains(event.target)) {
-            clickedInside = true;
-        }
-    });
-    
-    if (!clickedInside) {
-        filterDropdowns.forEach(dropdown => {
-            dropdown.style.display = 'none';
-        });
-    }
 });
 
-// Aplicar filtros con selección múltiple
-function aplicarFiltros() {
-    const seccionesSeleccionadas = Array.from(document.querySelectorAll('.filter-checkbox-seccion:checked')).map(cb => cb.value);
-    const sponsorsSeleccionados = Array.from(document.querySelectorAll('.filter-checkbox-sponsor:checked')).map(cb => cb.value);
-    
+// Recarga la página con los parámetros de la URL modificados
+function cambiarParametros(cambiar) {
     const params = new URLSearchParams(window.location.search);
-    
-    // Limpiar filtros anteriores
-    params.delete('secciones');
-    params.delete('sponsors');
-    
-    // Agregar nuevos filtros
-    if (seccionesSeleccionadas.length > 0) {
-        seccionesSeleccionadas.forEach(seccion => {
-            params.append('secciones', seccion);
-        });
-    }
-    
-    if (sponsorsSeleccionados.length > 0) {
-        sponsorsSeleccionados.forEach(sponsor => {
-            params.append('sponsors', sponsor);
-        });
-    }
-    
+    cambiar(params);
     window.location.search = params.toString();
 }
 
-function removerFiltroSeccion(seccion) {
-    const params = new URLSearchParams(window.location.search);
-    const secciones = params.getAll('secciones').filter(s => s !== seccion);
-    params.delete('secciones');
-    secciones.forEach(s => params.append('secciones', s));
-    window.location.search = params.toString();
+function alternarParametro(nombre, activo) {
+    cambiarParametros(params => activo ? params.set(nombre, 'true') : params.delete(nombre));
 }
 
-function removerFiltroSponsor(sponsor) {
-    const params = new URLSearchParams(window.location.search);
-    const sponsors = params.getAll('sponsors').filter(s => s !== sponsor);
-    params.delete('sponsors');
-    sponsors.forEach(s => params.append('sponsors', s));
-    window.location.search = params.toString();
+// Filtros (partials/filtro.ejs)
+function cerrarFiltros() {
+    document.querySelectorAll('.filtro-menu').forEach(menu => { menu.hidden = true; });
+    document.querySelectorAll('.filtro-boton').forEach(boton => boton.setAttribute('aria-expanded', 'false'));
 }
 
 function limpiarFiltros() {
-    const params = new URLSearchParams(window.location.search);
-    params.delete('secciones');
-    params.delete('sponsors');
-    window.location.search = params.toString();
+    cambiarParametros(params => document.querySelectorAll('.filtro').forEach(filtro => params.delete(filtro.dataset.parametro)));
 }
 
-// Cerrar dropdowns al hacer clic fuera
-document.addEventListener('click', (e) => {
-    if (!e.target.closest('.filter-btn') && !e.target.closest('.filter-dropdown')) {
-        const seccionesDropdown = document.getElementById('filterSecciones');
-        const sponsorsDropdown = document.getElementById('filterSponsors');
-        if (seccionesDropdown) seccionesDropdown.style.display = 'none';
-        if (sponsorsDropdown) sponsorsDropdown.style.display = 'none';
-    }
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.filtro').forEach(filtro => {
+        const parametro = filtro.dataset.parametro;
+        const boton = filtro.querySelector('.filtro-boton');
+        const menu = filtro.querySelector('.filtro-menu');
+        
+        boton.addEventListener('click', () => {
+            const abrir = menu.hidden;
+            cerrarFiltros();
+            menu.hidden = !abrir;
+            boton.setAttribute('aria-expanded', abrir);
+        });
+        filtro.querySelector('.filtro-quitar')?.addEventListener('click', () => {
+            cambiarParametros(params => params.delete(parametro));
+        });
+        menu.addEventListener('change', () => cambiarParametros(params => {
+            params.delete(parametro);
+            menu.querySelectorAll('input:checked').forEach(opcion => params.append(parametro, opcion.value));
+        }));
+        filtro.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && !menu.hidden) {
+                cerrarFiltros();
+                boton.focus();
+            }
+        });
+    });
+    document.addEventListener('click', e => {
+        if (!e.target.closest('.filtro')) cerrarFiltros();
+    });
 });
 
 // Cambiar vista (lista/tarjetas)
@@ -192,16 +112,100 @@ function cambiarVista(vista) {
     window.location.search = params.toString();
 }
 
-// Búsqueda
-function buscar(event) {
-    if (event) event.preventDefault();
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-        const params = new URLSearchParams(window.location.search);
-        params.set('busqueda', searchInput.value);
-        window.location.search = params.toString();
-    }
-}
+// Buscador (partials/topbar.ejs)
+document.addEventListener('DOMContentLoaded', () => {
+    const buscador = document.getElementById('buscador');
+    if (!buscador) return;
+    const input = document.getElementById('searchInput');
+    const limpiar = document.getElementById('limpiarBusqueda');
+    const panel = document.getElementById('searchSuggestions');
+    let espera;
+    let pedido = 0;
+    
+    const buscar = texto => {
+        const { destino } = buscador.dataset;
+        if (destino) {
+            window.location.href = `${destino}?busqueda=${encodeURIComponent(texto)}`;
+            return;
+        }
+        cambiarParametros(params => texto ? params.set('busqueda', texto) : params.delete('busqueda'));
+    };
+    const mostrarPanel = visible => {
+        panel.hidden = !visible;
+        buscador.classList.toggle('con-sugerencias', visible);
+    };
+    const cancelar = () => {
+        clearTimeout(espera);
+        pedido++; // descarta la respuesta que esté en camino
+        mostrarPanel(false);
+    };
+    
+    const crearSugerencia = item => {
+        const opcion = document.createElement('button');
+        opcion.type = 'button';
+        opcion.className = 'buscador-sugerencia';
+        const titulo = document.createElement('div');
+        titulo.textContent = item.titulo;
+        opcion.append(titulo);
+        const detalle = [item.seccion, item.cliente].filter(Boolean).join(' • ');
+        if (detalle) {
+            const linea = document.createElement('small');
+            linea.textContent = detalle;
+            opcion.append(linea);
+        }
+        opcion.addEventListener('click', () => buscar(item.titulo));
+        return opcion;
+    };
+    
+    input.addEventListener('input', () => {
+        limpiar.hidden = !input.value.trim();
+        const texto = input.value;
+        if (texto.length < 2) {
+            cancelar();
+            return;
+        }
+        clearTimeout(espera);
+        const numero = ++pedido;
+        espera = setTimeout(async () => {
+            try {
+                const response = await fetch(`${buscador.dataset.sugerencias}?q=${encodeURIComponent(texto)}`);
+                const data = await response.json();
+                if (numero !== pedido) return;
+                const sugerencias = (data.success && data.sugerencias) || [];
+                panel.replaceChildren(...sugerencias.map(crearSugerencia));
+                mostrarPanel(sugerencias.length > 0);
+            } catch (error) {
+                console.error('Error al obtener sugerencias:', error);
+                mostrarPanel(false);
+            }
+        }, 300);
+    });
+    buscador.addEventListener('submit', e => {
+        e.preventDefault();
+        buscar(input.value.trim());
+    });
+    limpiar.addEventListener('click', () => {
+        input.value = '';
+        limpiar.hidden = true;
+        cancelar();
+        if (new URLSearchParams(window.location.search).has('busqueda')) buscar('');
+        else input.focus();
+    });
+    buscador.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            cancelar();
+            input.focus();
+        } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !panel.hidden) {
+            e.preventDefault();
+            const paradas = [input, ...panel.children];
+            const paso = e.key === 'ArrowDown' ? 1 : -1;
+            paradas[(paradas.indexOf(document.activeElement) + paso + paradas.length) % paradas.length].focus();
+        }
+    });
+    document.addEventListener('click', e => {
+        if (!buscador.contains(e.target)) mostrarPanel(false);
+    });
+});
 
 // Búsqueda en Score
 function buscarScore(event) {
@@ -295,11 +299,164 @@ function actualizarOrdenamiento() {
     }
 }
 
-// Ver detalle de funcionalidad
-function verDetalle(id) {
-    if (!id) return;
-    window.location.href = `/funcionalidades/${encodeURIComponent(id)}`;
+// Detalle en una ventana sobre el listado. Muestra la página del detalle en un iframe, con su propio
+// código, y deja su URL en la barra: al recargarla o compartirla se abre la página completa.
+const rutaInicial = window.location.pathname;
+let ventana = null;
+
+function abrirVentana(url) {
+    quitarVentana();
+    
+    const dialogo = document.createElement('dialog');
+    dialogo.className = 'ventana';
+    dialogo.setAttribute('aria-label', 'Detalle');
+    dialogo.innerHTML = `
+        <div class="ventana-barra">
+            <a target="_blank" class="topbar-boton" title="Abrir en una pestaña nueva" aria-label="Abrir en una pestaña nueva">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
+            </a>
+            <button type="button" class="topbar-boton" title="Cerrar" aria-label="Cerrar" autofocus>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+        </div>
+        <p class="ventana-aviso" role="status">Cargando…</p>
+        <iframe id="ventanaMarco" title="Detalle"></iframe>`;
+    dialogo.querySelector('a').href = url;
+    const marco = dialogo.querySelector('iframe');
+    ventana = { dialogo, marco, url, cargas: 0 };
+    
+    marco.addEventListener('load', () => cargoVentana(marco));
+    dialogo.querySelector('button').addEventListener('click', cerrarVentana);
+    dialogo.addEventListener('click', e => {
+        if (e.target === dialogo) cerrarVentana();
+    });
+    dialogo.addEventListener('cancel', e => {
+        e.preventDefault();
+        cerrarVentana();
+    });
+    marco.src = url;
+    document.body.append(dialogo);
+    dialogo.showModal();
 }
+
+function cargoVentana(marco) {
+    if (ventana?.marco !== marco) return;
+    ventana.cargas++;
+    
+    let doc = null;
+    let estado = 0;
+    try {
+        doc = marco.contentDocument;
+        estado = marco.contentWindow.performance.getEntriesByType('navigation')[0]?.responseStatus || 200;
+    } catch (error) {
+        // Página de error del navegador: no se puede leer
+    }
+    
+    // Guardar o eliminar vuelve al listado: alcanza con cerrar
+    if (doc?.querySelector('.panel-titulo')) {
+        volverAlListado();
+        return;
+    }
+    const vencida = marco.contentWindow && doc?.location.pathname === '/login';
+    if (!doc || vencida || estado >= 400) {
+        const aviso = ventana.dialogo.querySelector('.ventana-aviso');
+        const enlace = document.createElement('a');
+        enlace.href = ventana.url;
+        enlace.textContent = vencida ? 'Volver a ingresar' : 'Abrir la página completa';
+        aviso.replaceChildren(vencida ? 'La sesión venció. ' : 'No se pudo cargar el detalle. ', enlace);
+        ventana.dialogo.classList.remove('lista');
+        return;
+    }
+    ventana.dialogo.classList.add('lista');
+    doc.addEventListener('keydown', e => {
+        if (e.key === 'Escape') cerrarVentana();
+    });
+}
+
+function editandoEnVentana() {
+    try {
+        return ventana.marco.contentDocument.getElementById('btnEditarTexto')?.textContent.trim() === 'Guardar';
+    } catch (error) {
+        return false;
+    }
+}
+
+function cerrarVentana() {
+    if (!ventana) return;
+    if (editandoEnVentana() && !confirm('Hay cambios sin guardar. ¿Cerrar igual?')) return;
+    volverAlListado();
+}
+
+// Vuelve a la entrada del historial del listado, salteando lo que se navegó dentro de la ventana
+function volverAlListado() {
+    const anterior = window.navigation?.entries()[window.navigation.currentEntry.index - 1];
+    if (anterior) {
+        window.navigation.traverseTo(anterior.key);
+        return;
+    }
+    history.replaceState(null, '', ventana.listado || rutaInicial);
+    quitarVentana();
+}
+
+function quitarVentana() {
+    if (!ventana) return;
+    const { dialogo, marco, url, cargas } = ventana;
+    let cambios = cargas > 1;
+    try {
+        // Lo que se dejó a medio editar no tiene que guardarse después, al evaluar
+        if (editandoEnVentana()) localStorage.removeItem('cambiosPendientes_' + decodeURIComponent(url.split('/').pop()));
+        cambios = cambios || marco.contentWindow.performance.getEntriesByType('resource').some(r => r.initiatorType === 'fetch');
+    } catch (error) {
+        // El marco no cargó
+    }
+    ventana = null;
+    dialogo.close();
+    dialogo.remove();
+    
+    const enfocar = () => document.querySelector(`[data-detalle="${CSS.escape(url)}"] .enlace-detalle`)?.focus({ preventScroll: true });
+    enfocar();
+    if (cambios) actualizarListado().then(enfocar);
+}
+
+// Trae de nuevo las filas sin perder el scroll
+async function actualizarListado() {
+    try {
+        const response = await fetch(window.location.href);
+        if (!response.ok || response.redirected) throw new Error('No se pudo leer el listado');
+        const nuevo = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const filas = doc => doc.querySelector('.list-view, .cards-view');
+        filas(document).querySelectorAll('[data-detalle]').forEach(fila => fila.remove());
+        filas(document).append(...filas(nuevo).querySelectorAll('[data-detalle]'));
+        document.querySelector('.panel-titulo .text-muted').replaceWith(nuevo.querySelector('.panel-titulo .text-muted'));
+    } catch (error) {
+        window.location.reload();
+    }
+}
+
+document.addEventListener('click', e => {
+    const fila = e.target.closest('[data-detalle]');
+    if (!fila) return;
+    const control = e.target.closest('a, button');
+    if (control && !control.matches('.enlace-detalle')) return;
+    const url = fila.dataset.detalle;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        if (!control) window.open(url, '_blank');
+        return;
+    }
+    e.preventDefault();
+    const listado = window.location.pathname + window.location.search;
+    history.pushState({ ventana: url }, '', url);
+    abrirVentana(url);
+    ventana.listado = listado;
+});
+
+window.addEventListener('popstate', e => {
+    const enListado = document.querySelector('.panel-titulo');
+    if (enListado && e.state?.ventana) abrirVentana(e.state.ventana);
+    else if (enListado && window.location.pathname === rutaInicial) quitarVentana();
+    // La página se recargó con la URL del detalle: hay que traer la que corresponde
+    else if (window.location.pathname !== rutaInicial) window.location.reload();
+});
 
 // Sincronizar con Redmine
 async function sincronizarRedmine() {
@@ -864,65 +1021,6 @@ function toggleMontos() {
     
 }
 
-// Búsqueda con sugerencias
-let funcionalidades = [];
-
-async function cargarFuncionalidades() {
-    try {
-        const response = await fetch('/api/funcionalidades');
-        const data = await response.json();
-        if (data.success) {
-            funcionalidades = data.funcionalidades;
-        }
-    } catch (error) {
-        console.error('Error al cargar funcionalidades:', error);
-    }
-}
-
-function mostrarSugerencias(query) {
-    const suggestionsContainer = document.getElementById('searchSuggestions');
-    if (!suggestionsContainer || !query || query.length < 2) {
-        if (suggestionsContainer) {
-            suggestionsContainer.classList.remove('active');
-        }
-        return;
-    }
-    
-    // Filtrar funcionalidades
-    const filtradas = funcionalidades.filter(func => {
-        const searchText = query.toLowerCase();
-        return (
-            func.titulo?.toLowerCase().includes(searchText) ||
-            func.descripcion?.toLowerCase().includes(searchText) ||
-            func.sponsor?.toLowerCase().includes(searchText) ||
-            func.seccion?.toLowerCase().includes(searchText)
-        );
-    }).slice(0, 5); // Máximo 5 sugerencias
-    
-    if (filtradas.length === 0) {
-        suggestionsContainer.classList.remove('active');
-        return;
-    }
-    
-    // Generar HTML de sugerencias
-    const html = filtradas.map(func => `
-        <div class="suggestion-item" onclick='verDetalle(${JSON.stringify(func.redmine_id || func.id)})'>
-            <div class="suggestion-icon">
-                ${(func.titulo || '?').substring(0, 1).toUpperCase()}
-            </div>
-            <div class="suggestion-text">
-                <div class="suggestion-title">${func.titulo || 'Sin título'}</div>
-                <div class="suggestion-subtitle">
-                    ${func.seccion || 'Sin sección'} ${func.sponsor ? '• ' + func.sponsor : ''}
-                </div>
-            </div>
-        </div>
-    `).join('');
-    
-    suggestionsContainer.innerHTML = html;
-    suggestionsContainer.classList.add('active');
-}
-
 // Inicializar en DOMContentLoaded
 document.addEventListener('DOMContentLoaded', () => {
     // Restaurar estado del sidebar
@@ -935,9 +1033,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Actualizar UI de ordenamiento
     actualizarOrdenamiento();
     
-    // Cargar funcionalidades para sugerencias
-    cargarFuncionalidades();
-    
     // Inicializar calculadora de score si existe
     if (document.querySelector('.score-calculator')) {
         window.scoreCalculator = new ScoreCalculator();
@@ -947,28 +1042,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Inicializar mapa de clientes si existe
     if (document.querySelector('.mapa-grid')) {
         window.mapa = new MapaClientes();
-    }
-    
-    // Búsqueda con sugerencias en tiempo real
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-        let timeout;
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => {
-                mostrarSugerencias(e.target.value);
-            }, 300);
-        });
-        
-        // Ocultar sugerencias al hacer clic fuera
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.search-container')) {
-                const suggestions = document.getElementById('searchSuggestions');
-                if (suggestions) {
-                    suggestions.classList.remove('active');
-                }
-            }
-        });
     }
     
     // Ocultar montos por defecto al cargar la página

@@ -8,181 +8,36 @@
     <link rel="stylesheet" href="/css/main.css?v=<%= Date.now() %>">
 </head>
 <body>
-    <!-- Header General -->
-    <header class="top-header">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <img src="/images/logo.png" alt="Logo" style="height: 28px; width: auto; display: block;" onerror="this.style.display='none';" />
-            <span onclick="window.location.href='/funcionalidades'" style="font-size: 16px; font-weight: 500; color: var(--text-secondary); font-family: 'Google Sans', 'Roboto', sans-serif; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--primary-color)'" onmouseout="this.style.color='var(--text-secondary)'">Catálogo Unitrade</span>
-        </div>
-    </header>
-    
-    <div class="app-container" style="margin-top: 0;">
+    <div class="app-container">
         <%- include('../partials/sidebar', { activeMenu: 'funcionalidades' }) %>
         
         <div class="main-content">
-            <!-- Toolbar -->
-            <div class="toolbar">
-                <div class="toolbar-left" style="display: flex; align-items: center; gap: 8px;">
-                    <% if (isAdmin) { %>
-                        <button onclick="crearFuncionalidad()" class="button" style="margin-right: 12px;" title="Agregar funcionalidad">
+            <%- include('../partials/topbar', { placeholder: 'Buscar en Funcionalidades', sugerencias: '/api/funcionalidades/sugerencias', sync: { funcion: 'sincronizarRedmine', permitido: isAdmin } }) %>
+            
+            <!-- Contenido -->
+            <div class="content-area">
+                <div class="panel-titulo">
+                    <h1>Funcionalidades</h1>
+                    <span class="text-muted text-small"><%= funcionalidades.length %> funcionalidades</span>
+                    <div class="panel-acciones">
+                        <% if (isAdmin) { %>
+                        <button onclick="crearFuncionalidad()" class="button" title="Agregar funcionalidad">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                                 <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
                             </svg>
                             <span>Agregar</span>
                         </button>
                     <% } %>
-                    <!-- Botones de filtro -->
-                    <div style="margin-right: 12px;">
-                        <button class="filter-btn <%= (typeof filtros.secciones !== 'undefined' && filtros.secciones.length > 0) ? 'filter-btn-active' : '' %>" onclick="toggleFilterSecciones(this)" title="Filtrar por Sección">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width: 18px; height: 18px;">
-                                <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/>
-                            </svg>
-                            <span style="margin-left: 6px; font-size: 13px;">Sección</span>
-                        </button>
-                        <div class="filter-dropdown" id="filterSecciones" style="display: none;">
-                            <% secciones.forEach(seccion => { %>
-                                <label style="display: flex; align-items: center; padding: 10px 16px; cursor: pointer; transition: background 0.2s;" 
-                                       onmouseover="this.style.background='#f1f3f4'" 
-                                       onmouseout="this.style.background='white'">
-                                    <input 
-                                        type="checkbox" 
-                                        class="filter-checkbox-seccion" 
-                                        value="<%= seccion %>"
-                                        <%= (typeof filtros.secciones !== 'undefined' && filtros.secciones.includes(seccion)) ? 'checked' : '' %>
-                                        style="margin-right: 8px; cursor: pointer;"
-                                        onchange="aplicarFiltros()"
-                                    />
-                                    <span style="font-size: 13px;"><%= seccion %></span>
-                                </label>
-                            <% }) %>
-                        </div>
+                        <%- include('../partials/vista-toggle') %>
                     </div>
-                    
-                    <div>
-                        <button class="filter-btn <%= (typeof filtros.sponsors !== 'undefined' && filtros.sponsors.length > 0) ? 'filter-btn-active' : '' %>" onclick="toggleFilterSponsors(this)" title="Filtrar por Sponsor">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width: 18px; height: 18px;">
-                                <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/>
-                            </svg>
-                            <span style="margin-left: 6px; font-size: 13px;">Sponsor</span>
-                        </button>
-                        <div class="filter-dropdown" id="filterSponsors" style="display: none;">
-                            <% if (typeof sponsors !== 'undefined') { %>
-                                <% sponsors.forEach(sponsor => { %>
-                                    <label style="display: flex; align-items: center; padding: 10px 16px; cursor: pointer; transition: background 0.2s;" 
-                                           onmouseover="this.style.background='#f1f3f4'" 
-                                           onmouseout="this.style.background='white'">
-                                        <input 
-                                            type="checkbox" 
-                                            class="filter-checkbox-sponsor" 
-                                            value="<%= sponsor %>"
-                                            <%= (typeof filtros.sponsors !== 'undefined' && filtros.sponsors.includes(sponsor)) ? 'checked' : '' %>
-                                            style="margin-right: 8px; cursor: pointer;"
-                                            onchange="aplicarFiltros()"
-                                        />
-                                        <span style="font-size: 13px;"><%= sponsor %></span>
-                                    </label>
-                                <% }) %>
-                            <% } %>
-                        </div>
-                    </div>
-                    
                 </div>
-                
-                <div class="toolbar-right" style="display: flex; align-items: center; gap: 12px; flex: 1; justify-content: center;">
-                    <!-- Buscador estilo Google con botón de sincronización -->
-                    <div style="display: flex; align-items: center; gap: 8px; max-width: 600px; width: 100%; margin: 0 auto;">
-                        <div style="position: relative; flex: 1;">
-                            <form onsubmit="buscar(event)" class="google-search-box" style="position: relative;">
-                                <div class="google-search-box-container" id="searchBoxContainer">
-                                    <svg style="width: 20px; height: 20px; color: #9aa0a6; margin-right: 12px; flex-shrink: 0;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                                    </svg>
-                                    <textarea 
-                                        id="searchInput" 
-                                        class="google-search-input"
-                                        rows="1"
-                                        placeholder="Buscar funcionalidades..."
-                                        autocomplete="off"
-                                        autocapitalize="off"
-                                        autocorrect="off"
-                                        spellcheck="false"
-                                        style="flex: 1; border: none; outline: none; font-size: 16px; font-family: 'Google Sans', 'Roboto', sans-serif; resize: none; overflow: hidden; padding: 0; margin: 0; background: transparent; line-height: 44px; max-height: 44px;"
-                                        oninput="this.style.height='auto'; this.style.height=Math.min(this.scrollHeight, 44)+'px'; buscarSugerencias(this.value); actualizarBotonLimpiar();"
-                                        onkeydown="if(event.key === 'Enter') { event.preventDefault(); buscar(event); }"
-                                    ><%= typeof filtros !== 'undefined' && filtros.busqueda ? filtros.busqueda : '' %></textarea>
-                                </div>
-                                <!-- Sugerencias -->
-                                <div id="searchSuggestions" class="google-search-suggestions"></div>
-                            </form>
-                        </div>
-                        
-                        <!-- Botón de sincronización (solo admin puede usar) -->
-                        <button onclick="<%= isAdmin ? 'sincronizarRedmine()' : 'alert(\'Solo administradores pueden sincronizar con Redmine\')' %>" title="<%= isAdmin ? 'Sincronizar con Redmine' : 'Solo administradores pueden sincronizar' %>" id="syncButton" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #dfe1e5; background: <%= isAdmin ? 'white' : '#f1f3f4' %>; cursor: <%= isAdmin ? 'pointer' : 'not-allowed' %>; transition: all 0.2s; flex-shrink: 0;<%= isAdmin ? '' : ' opacity: 0.5;' %>" onmouseover="<%= isAdmin ? 'this.style.background=\'#f1f3f4\'' : '' %>" onmouseout="<%= isAdmin ? 'this.style.background=\'white\'' : '' %>">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: #5f6368;">
-                                <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.81 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
-                            </svg>
-                        </button>
-                    </div>
-                    
-                    <div class="view-toggle">
-                        <button class="view-btn <%= vista === 'lista' ? 'active' : '' %>" onclick="cambiarVista('lista')" title="Vista de lista">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M4 14h4v-4H4v4zm0 5h4v-4H4v4zM4 9h4V5H4v4zm5 5h12v-4H9v4zm0 5h12v-4H9v4zM9 5v4h12V5H9z"/>
-                            </svg>
-                        </button>
-                        <button class="view-btn <%= vista === 'tarjetas' ? 'active' : '' %>" onclick="cambiarVista('tarjetas')" title="Vista de tarjetas">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M4 11h5V5H4v6zm0 7h5v-6H4v6zm6 0h5v-6h-5v6zm6 0h5v-6h-5v6zm-6-7h5V5h-5v6zm6-6v6h5V5h-5z"/>
-                            </svg>
-                        </button>
-                    </div>
-                    
-                    <span class="text-muted text-small">
-                        <%= funcionalidades.length %> funcionalidades
-                    </span>
-                </div>
-            </div>
-            
-            <!-- Filtros aplicados (debajo del toolbar) -->
-            <% if ((typeof filtros.secciones !== 'undefined' && filtros.secciones.length > 0) || (typeof filtros.sponsors !== 'undefined' && filtros.sponsors.length > 0)) { %>
-                <div style="padding: 12px 24px; background: white; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <!-- Chips de filtros aplicados -->
-                    <% if (typeof filtros.secciones !== 'undefined' && filtros.secciones.length > 0) { %>
-                        <% filtros.secciones.forEach(seccion => { %>
-                            <div class="filter-chip" style="display: inline-flex; align-items: center; background: #e8f0fe; color: var(--primary-color); padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; gap: 8px;">
-                                <span>Sección: <%= seccion %></span>
-                                <button onclick="removerFiltroSeccion('<%= seccion %>')" style="background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; color: var(--primary-color);">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                                    </svg>
-                                </button>
-                            </div>
-                        <% }) %>
+                <div class="filtros">
+                    <%- include('../partials/filtro', { etiqueta: 'Sección', parametro: 'secciones', opciones: secciones, elegidas: filtros.secciones }) %>
+                    <%- include('../partials/filtro', { etiqueta: 'Sponsor', parametro: 'sponsors', opciones: sponsors, elegidas: filtros.sponsors }) %>
+                    <% if (filtros.secciones.length + filtros.sponsors.length > 0) { %>
+                        <button type="button" class="filtros-borrar" onclick="limpiarFiltros()">Borrar filtros</button>
                     <% } %>
-                    
-                    <% if (typeof filtros.sponsors !== 'undefined' && filtros.sponsors.length > 0) { %>
-                        <% filtros.sponsors.forEach(sponsor => { %>
-                            <div class="filter-chip" style="display: inline-flex; align-items: center; background: #e8f0fe; color: var(--primary-color); padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; gap: 8px;">
-                                <span>Sponsor: <%= sponsor %></span>
-                                <button onclick="removerFiltroSponsor('<%= sponsor %>')" style="background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; color: var(--primary-color);">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                                    </svg>
-                                </button>
-                            </div>
-                        <% }) %>
-                    <% } %>
-                    
-                    <button onclick="limpiarFiltros()" style="background: rgb(241, 243, 244); border: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; padding: 6px 12px; border-radius: 16px; transition: background 0.2s;" onmouseover="this.style.background='#e8eaed'" onmouseout="this.style.background='rgb(241, 243, 244)'">
-                        Borrar filtros
-                    </button>
                 </div>
-            <% } %>
-            
-            <!-- Contenido -->
-            <div class="content-area" style="position: relative;">
-                <!-- Imagen de fondo con opacidad -->
-                <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; opacity: 0.2; background-image: url('/images/cover.png'); background-size: cover; background-position: center; background-repeat: no-repeat; pointer-events: none;"></div>
                 <div style="position: relative; z-index: 1;">
                 <% if (funcionalidades.length === 0) { %>
                     <div class="empty-state">
@@ -242,11 +97,11 @@
                                 tituloMostrar = partes.length > 1 ? partes.slice(1).join(' | ').trim() : tituloCompleto;
                             }
                             %>
-                            <div class="list-item" onclick='verDetalle(<%- JSON.stringify(func.redmine_id || func.id) %>)'>
+                            <div class="list-item" data-detalle="/funcionalidades/<%= encodeURIComponent(func.redmine_id || func.id) %>">
                                 <div class="item-text sponsor-cell"><% if (func.cliente) { %><%- include('../partials/tag-sponsor', { item: func }) %><% } else { %>-<% } %></div>
                                 <div class="item-title">
                                     <div>
-                                        <div class="func-title"><%= tituloMostrar %></div>
+                                        <div class="func-title" title="<%= tituloMostrar %>"><a href="/funcionalidades/<%= encodeURIComponent(func.redmine_id || func.id) %>" class="enlace-detalle"><%= tituloMostrar %></a></div>
                                         <% if (func.descripcion) { %>
                                             <div class="text-small text-muted text-truncate" style="max-width: 100%; font-size: 12px; color: #9aa0a6; font-weight: 400;">
                                                 <%= func.descripcion %>
@@ -304,9 +159,9 @@
                                 tituloMostrar = partes.length > 1 ? partes.slice(1).join(' | ').trim() : tituloCompleto;
                             }
                             %>
-                            <div class="card" onclick='verDetalle(<%- JSON.stringify(func.redmine_id || func.id) %>)'>
+                            <div class="card" data-detalle="/funcionalidades/<%= encodeURIComponent(func.redmine_id || func.id) %>">
                                 <div class="card-header">
-                                    <h3 class="card-title func-title"><%= tituloMostrar %></h3>
+                                    <h3 class="card-title func-title"><a href="/funcionalidades/<%= encodeURIComponent(func.redmine_id || func.id) %>" class="enlace-detalle"><%= tituloMostrar %></a></h3>
                                     <button class="card-menu" onclick='event.stopPropagation(); eliminarFuncionalidad(<%- JSON.stringify(func.redmine_id || func.id) %>)'>
                                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                                             <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
@@ -355,114 +210,8 @@
         </div>
     </div>
     
-    <script>
-        // Definir verDetalle inmediatamente para que esté disponible cuando se rendericen los elementos
-        function verDetalle(id) {
-            if (!id) return;
-            window.location.href = `/funcionalidades/${encodeURIComponent(id)}`;
-        }
-    </script>
     <script src="/js/main.js"></script>
     <script>
-        // Si main.js redefine verDetalle, se usará esa versión; si no, se usa la definida arriba
-        
-        // Función para buscar sugerencias
-        let timeoutSugerencias;
-        async function buscarSugerencias(query) {
-            clearTimeout(timeoutSugerencias);
-            
-            const suggestionsContainer = document.getElementById('searchSuggestions');
-            if (!query || query.length < 2) {
-                if (suggestionsContainer) {
-                    suggestionsContainer.style.display = 'none';
-                }
-                return;
-            }
-            
-            timeoutSugerencias = setTimeout(async () => {
-                try {
-                    const response = await fetch(`/api/funcionalidades/sugerencias?q=${encodeURIComponent(query)}`);
-                    const data = await response.json();
-                    
-                    if (data.success && data.sugerencias && data.sugerencias.length > 0) {
-                        const html = data.sugerencias.map(func => `
-                            <div class="google-suggestion-item" onclick="aplicarFiltroBusqueda('${func.titulo.replace(/'/g, "\\'")}')" onmouseover="this.style.backgroundColor='#f1f3f4'" onmouseout="this.style.backgroundColor='white'">
-                                <svg style="width: 20px; height: 20px; color: #9aa0a6; margin-right: 12px; flex-shrink: 0;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                                </svg>
-                                <div style="flex: 1; min-width: 0;">
-                                    <div style="font-size: 14px; color: #202124; font-weight: 400;">${func.titulo}</div>
-                                    ${func.seccion || func.cliente ? `<div style="font-size: 12px; color: #5f6368; margin-top: 2px;">${[func.seccion, func.cliente].filter(Boolean).join(' • ')}</div>` : ''}
-                                </div>
-                            </div>
-                        `).join('');
-                        
-                        suggestionsContainer.innerHTML = html;
-                        suggestionsContainer.style.display = 'block';
-                    } else {
-                        suggestionsContainer.style.display = 'none';
-                    }
-                } catch (error) {
-                    console.error('Error al obtener sugerencias:', error);
-                    suggestionsContainer.style.display = 'none';
-                }
-            }, 300);
-        }
-        
-        function aplicarFiltroBusqueda(texto) {
-            const params = new URLSearchParams(window.location.search);
-            params.set('busqueda', texto);
-            window.location.search = params.toString();
-        }
-        
-        function buscar(event) {
-            if (event) event.preventDefault();
-            const query = document.getElementById('searchInput').value.trim();
-            const params = new URLSearchParams(window.location.search);
-            if (query) {
-                params.set('busqueda', query);
-            } else {
-                params.delete('busqueda');
-            }
-            window.location.search = params.toString();
-        }
-        
-        function limpiarBusqueda() {
-            // Limpiar el input
-            const searchInput = document.getElementById('searchInput');
-            if (searchInput) {
-                searchInput.value = '';
-            }
-            // Eliminar el parámetro de búsqueda y refrescar
-            const params = new URLSearchParams(window.location.search);
-            params.delete('busqueda');
-            window.location.search = params.toString();
-        }
-        
-        function actualizarBotonLimpiar() {
-            const searchInput = document.getElementById('searchInput');
-            const searchBox = document.getElementById('searchBoxContainer');
-            if (!searchInput || !searchBox) return;
-            
-            // Eliminar todos los botones de limpiar existentes para evitar duplicados
-            const existingClearBtns = searchBox.querySelectorAll('.clear-search-btn');
-            existingClearBtns.forEach(btn => btn.remove());
-            
-            // Crear nuevo botón solo si hay texto
-            if (searchInput.value.trim()) {
-                const clearBtn = document.createElement('button');
-                clearBtn.className = 'clear-search-btn';
-                clearBtn.onclick = (e) => { 
-                    e.stopPropagation(); 
-                    e.preventDefault();
-                    limpiarBusqueda(); 
-                };
-                clearBtn.style.cssText = 'background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; margin-left: 8px; color: #5f6368;';
-                clearBtn.title = 'Limpiar búsqueda';
-                clearBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
-                searchBox.appendChild(clearBtn);
-            }
-        }
         
         function crearFuncionalidad() {
             const modal = document.getElementById('modalNuevaFuncionalidad');
@@ -549,27 +298,7 @@
             });
         }
         
-        // Cerrar sugerencias al hacer clic fuera
-        document.addEventListener('click', (e) => {
-            const searchBox = document.querySelector('.google-search-box');
-            const suggestions = document.getElementById('searchSuggestions');
-            if (searchBox && suggestions && !searchBox.contains(e.target)) {
-                setTimeout(() => {
-                    suggestions.style.display = 'none';
-                }, 200);
-            }
-        });
-        
-        // Ajustar altura del textarea automáticamente
         document.addEventListener('DOMContentLoaded', () => {
-            const textarea = document.getElementById('searchInput');
-            if (textarea) {
-                textarea.style.height = 'auto';
-                textarea.style.height = '44px';
-                // Actualizar botón de limpiar al cargar si hay texto
-                actualizarBotonLimpiar();
-            }
-            
             // Expandir sidebar por defecto en funcionalidades
             const sidebar = document.getElementById('sidebar');
             const toggle = document.querySelector('.sidebar-toggle');

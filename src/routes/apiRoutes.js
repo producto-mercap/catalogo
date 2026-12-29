@@ -151,7 +151,8 @@ router.get('/proyectos-internos', async (req, res) => {
             busqueda: req.query.busqueda || '',
             seccion: req.query.seccion || '',
             orden: req.query.orden || 'created_at',
-            direccion: req.query.direccion || 'desc'
+            direccion: req.query.direccion || 'desc',
+            mostrarCerrados: true
         };
         
         const proyectos = await ProyectosInternosModel.obtenerTodas(filtros);

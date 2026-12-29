@@ -8,22 +8,12 @@
     <link rel="stylesheet" href="/css/main.css?v=<%= Date.now() %>">
 </head>
 <body>
-    <!-- Header General -->
-    <header class="top-header">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <img src="/images/logo.png" alt="Logo" style="height: 28px; width: auto; display: block;" onerror="this.style.display='none';" />
-            <span onclick="window.location.href='/funcionalidades'" style="font-size: 16px; font-weight: 500; color: var(--text-secondary); font-family: 'Google Sans', 'Roboto', sans-serif; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--primary-color)'" onmouseout="this.style.color='var(--text-secondary)'">Catálogo</span>
-        </div>
-    </header>
-    
-    <div class="app-container" style="margin-top: 0;">
+    <div class="app-container">
         <%- include('../partials/sidebar', { activeMenu: 'mapa' }) %>
         
         <div class="main-content">
             <!-- Contenido -->
-            <div class="content-area" style="padding-top: 0; position: relative;">
-                <!-- Imagen de fondo con opacidad -->
-                <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; opacity: 0.2; background-image: url('/images/cover.png'); background-size: cover; background-position: center; background-repeat: no-repeat; pointer-events: none;"></div>
+            <div class="content-area">
                 <div style="position: relative; z-index: 1;">
                 
                 <!-- Contenedor con scroll horizontal y flechas -->
@@ -186,7 +176,7 @@
                 <!-- Métricas y Gráficos -->
                 <div style="margin-top: 32px;">
                     <!-- Tarjetas de métricas principales -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 32px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 24px; margin-bottom: 32px;">
                         <!-- Total Clientes -->
                         <div class="glue-card" style="background: white; border: 1px solid #dadce0; border-radius: 8px; padding: 24px; transition: box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 2px 8px rgba(60,64,67,.15)'" onmouseout="this.style.boxShadow='none'">
                             <div class="glue-card__content" style="font-size: 14px; color: #5f6368; margin-bottom: 16px; font-family: 'Google Sans', 'Roboto', sans-serif; font-weight: 400;">
@@ -236,7 +226,7 @@
                     </div>
                     
                     <!-- Top Clientes y Top Funcionalidades -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px; margin-top: 24px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 24px; margin-top: 24px;">
                         <!-- Top Clientes -->
                         <div class="glue-card" style="background: white; border: 1px solid #dadce0; border-radius: 8px; padding: 24px;">
                             <div class="glue-card__content" style="font-size: 16px; color: #202124; margin-bottom: 24px; font-family: 'Google Sans', 'Roboto', sans-serif; font-weight: 500;">

@@ -1,6 +1,12 @@
+<%# Dentro de la ventana de detalle (main.js) la página se muestra sin menú, buscador ni "Volver" -%>
+<script>
+    if (window.frameElement?.id === 'ventanaMarco') document.documentElement.classList.add('en-ventana');
+</script>
 <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header" style="padding: 12px 16px;">
-    </div>
+    <a href="/funcionalidades" class="sidebar-marca" title="Catálogo">
+        <img src="/images/logo.png" alt="" onerror="this.style.display='none';">
+        <span>Catálogo</span>
+    </a>
     <button class="sidebar-toggle" onclick="toggleSidebar()" title="Contraer/Expandir">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
             <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
@@ -54,3 +60,8 @@
     </nav>
 </aside>
 
+<%# Pantallas chicas: el menú se abre sobre el contenido -%>
+<button type="button" class="menu-movil" id="menuMovil" aria-label="Abrir o cerrar el menú" aria-expanded="false" aria-controls="sidebar">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+</button>
+<div class="menu-fondo" id="menuFondo"></div>

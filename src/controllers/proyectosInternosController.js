@@ -17,7 +17,8 @@ exports.index = async (req, res) => {
             sponsor: req.query.sponsor || '',
             sponsors: req.query.sponsors ? (Array.isArray(req.query.sponsors) ? req.query.sponsors : [req.query.sponsors]) : [],
             orden: req.query.orden || 'score_total',
-            direccion: req.query.direccion || 'desc'
+            direccion: req.query.direccion || 'desc',
+            mostrarCerrados: req.query.mostrarCerrados === 'true'
         };
         
         const vista = req.query.vista || 'lista';

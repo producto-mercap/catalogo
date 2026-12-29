@@ -1,0 +1,24 @@
+<%# Filtro de selección múltiple. etiqueta, parametro (de la URL), opciones, elegidas -%>
+<%
+const activas = elegidas || [];
+// Un valor que vino por la URL y no está en la lista también se muestra, para poder quitarlo
+const valores = [...opciones, ...activas.filter(valor => !opciones.includes(valor))];
+-%>
+<div class="filtro <%= activas.length ? 'activo' : '' %>" data-parametro="<%= parametro %>">
+    <button type="button" class="filtro-boton" aria-expanded="false" aria-controls="filtro-<%= parametro %>" title="<%= activas.length ? etiqueta + ': ' + activas.join(', ') : 'Filtrar por ' + etiqueta %>">
+        <span class="filtro-texto"><%= activas.length ? activas[0] : etiqueta %></span>
+        <% if (activas.length > 1) { %><span>+<%= activas.length - 1 %></span><% } %>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
+    </button>
+    <% if (activas.length) { %>
+        <button type="button" class="filtro-quitar" title="Quitar filtro" aria-label="Quitar filtro <%= etiqueta %>">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+    <% } %>
+    <div class="filtro-menu" id="filtro-<%= parametro %>" role="group" aria-label="<%= etiqueta %>" hidden>
+        <% valores.forEach(valor => { %>
+            <label><input type="checkbox" value="<%= valor %>" <%= activas.includes(valor) ? 'checked' : '' %>> <span><%= valor %></span></label>
+        <% }) %>
+        <% if (valores.length === 0) { %><p>Sin opciones</p><% } %>
+    </div>
+</div>

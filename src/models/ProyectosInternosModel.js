@@ -23,10 +23,15 @@ class ProyectosInternosModel {
             const params = [];
             let paramCount = 1;
 
+            // Por defecto no mostrar los que Redmine da por cerrados, a menos que mostrarCerrados esté activado
+            if (!filtros.mostrarCerrados) {
+                query += ` AND COALESCE(v.estado_redmine, '') NOT IN ('Cerrado', 'Cancelado')`;
+            }
+
             if (filtros.busqueda) {
                 query += ` AND (
                     v.titulo ILIKE $${paramCount} OR 
-                    v.descripcion ILIKE $${paramCount} OR 
+                    pi.descripcion ILIKE $${paramCount} OR 
                     pi.seccion ILIKE $${paramCount}
                 )`;
                 params.push(`%${filtros.busqueda}%`);

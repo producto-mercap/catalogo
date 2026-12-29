@@ -135,6 +135,8 @@ URL: GET /proyectos-internos
 Vista: Lista de proyectos con filtros
 ```
 
+No muestra los proyectos en estado Cerrado o Cancelado. Un admin puede incluirlos con el check "Mostrar cerrados" (`mostrarCerrados=true`). Las sugerencias del buscador tampoco los incluyen; `GET /api/proyectos-internos` devuelve todos.
+
 **2. Ver Detalle**
 ```
 URL: GET /proyectos-internos/:id

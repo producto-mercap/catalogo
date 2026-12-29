@@ -107,13 +107,27 @@ catalogo/
 │       │   ├── login.ejs
 │       │   └── 404.ejs
 │       └── partials/
-│           ├── header.ejs
-│           └── sidebar.ejs
+│           ├── filtro.ejs         # Filtro de selección múltiple
+│           ├── sidebar.ejs        # Logo y menú
+│           ├── tag-sponsor.ejs
+│           ├── topbar.ejs         # Buscador y botón de sincronizar
+│           └── vista-toggle.ejs   # Lista / tarjetas
 ├── scripts/                      # Scripts auxiliares
 ├── package.json
 ├── vercel.json                   # Configuración Vercel
 └── .env                          # Variables de entorno (no versionado)
 ```
+
+### Interfaz
+
+- No hay header: el logo y el menú están en `partials/sidebar.ejs`. Hasta 1024 px el menú se abre con un botón, sobre el contenido.
+- El buscador es uno solo, `partials/topbar.ejs` (HTML) y `main.js` (comportamiento). Cada pantalla le pasa `placeholder`, la URL de `sugerencias` y, si corresponde, `sync`. Pide sugerencias desde 2 letras, 300 ms después de dejar de escribir, y busca con el parámetro `busqueda`.
+- Los filtros usan `partials/filtro.ejs`: `etiqueta`, `parametro` de la URL, `opciones` y `elegidas`. Para sumar uno alcanza con incluirlo y leer el parámetro en el controlador.
+- Los checks que prenden un parámetro (`mostrarOcultos`, `mostrarCerrados`) usan `alternarParametro()`.
+- El detalle de los cuatro listados se abre en una ventana (`abrirVentana()` en `main.js`). Cada fila o tarjeta lleva `data-detalle` con la URL y un enlace `.enlace-detalle` en el título.
+  - La ventana muestra en un iframe la misma página de detalle. `sidebar.ejs` le agrega la clase `en-ventana`, que oculta el menú, el buscador y "Volver".
+  - La URL del detalle queda en la barra: Atrás cierra, y recargar o compartir abre la página completa.
+  - Si la página de adentro vuelve al listado (guardar, evaluar, eliminar), la ventana se cierra y se actualizan las filas.
 
 ### Flujo de Datos
 
