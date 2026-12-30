@@ -1783,8 +1783,32 @@ select.btn:focus {
     border-right: 3px solid var(--primary-color) !important;
 }
 
+/* Funcionalidades: columna One pager, solo en escritorio */
+.one-pager-celda {
+    justify-content: center;
+    text-align: center;
+}
+
+.one-pager-celda a {
+    display: inline-flex;
+    padding: 4px;
+    color: var(--primary-color);
+}
+
+@media (min-width: 769px) {
+    .funcionalidades .list-header,
+    .funcionalidades .list-item {
+        grid-template-columns: 150px minmax(200px, 2fr) 150px 100px 72px 56px 80px;
+    }
+}
+
 /* Escritorio angosto: columnas más ajustadas */
 @media (min-width: 769px) and (max-width: 1280px) {
+    .funcionalidades .list-header,
+    .funcionalidades .list-item {
+        grid-template-columns: 110px minmax(200px, 2fr) 110px 90px 72px 56px 76px;
+    }
+    
     .list-header,
     .list-item {
         grid-template-columns: 110px minmax(200px, 2fr) 110px 90px 90px 76px;

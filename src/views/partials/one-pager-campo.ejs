@@ -1,0 +1,8 @@
+<%# Texto del one pager: en edición se escribe encima; en la vista, lo que va entre paréntesis sale más liviano.
+    Parámetros: editar, campo, clase, ayuda, valor, renglones (permite Enter) -%>
+<% const texto = valor || ''; -%>
+<% if (editar) { -%>
+<div class="<%= clase %> campo" data-campo="<%= campo %>" contenteditable="plaintext-only" role="textbox" aria-label="<%= ayuda %>" data-ayuda="<%= ayuda %>"<% if (locals.renglones) { %> aria-multiline="true"<% } %>><%= texto %></div>
+<% } else if (texto) { -%>
+<div class="<%= clase %>"><% texto.split(/(\([^()]*\))/).forEach((parte, i) => { if (i % 2) { %><span class="aclaracion"><%= parte %></span><% } else { %><%= parte %><% } }) %></div>
+<% } -%>

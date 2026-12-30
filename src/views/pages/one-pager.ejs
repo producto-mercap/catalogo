@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= [onePager.titulo, onePager.titulo_destacado].filter(Boolean).join(' ') %> - One pager Unitrade</title>
+    <link rel="icon" type="image/x-icon" href="/images/logo.ico">
+    <link rel="stylesheet" href="/css/one-pager.css?v=<%= Date.now() %>">
+</head>
+<%
+const campo = (nombre, clase, ayuda, renglones) => include('../partials/one-pager-campo', { editar, campo: nombre, clase, ayuda, valor: onePager[nombre], renglones });
+const items = lista => onePager[lista].map(item => include('../partials/one-pager-item', { lista, item, editar })).join('');
+const agregar = (lista, texto) => editar ? `<button type="button" class="agregar" data-agregar="${lista}">+ ${texto}</button>` : '';
+const hay = (...campos) => editar || campos.some(nombre => onePager[nombre].length > 0);
+%>
+<body class="<%= editar ? 'editando' : '' %>">
+    <div class="barra">
+        <a href="<%= urlDetalle %>">Volver a la funcionalidad</a>
+        <span class="barra-aviso" id="aviso" role="status"><%= editar ? 'Escribí sobre la hoja' : '' %></span>
+        <% if (editar) { %>
+            <% if (!nuevo) { %><a href="<%= urlDetalle %>/one-pager">Cancelar</a><% } %>
+            <button type="button" class="secundario" id="restablecer">Restablecer</button>
+            <button type="button" class="principal" id="guardar">Guardar</button>
+        <% } else { %>
+            <a href="<%= urlDetalle %>/one-pager/editar">Editar</a>
+            <button type="button" class="principal" onclick="window.print()">Imprimir o guardar PDF</button>
+        <% } %>
+    </div>
+
+    <main class="hoja" id="hoja">
+        <header class="encabezado" data-seccion="titulo">
+            <div class="encabezado-marca">
+                <img src="/images/logo-mercap-blanco.png" alt="Mercap">
+                <span class="producto">UNITRADE</span>
+            </div>
+            <h1>
+                <%- campo('titulo', 'titulo', 'Título') %>
+                <%- campo('titulo_destacado', 'titulo destacado', 'Final del título en naranja (opcional)') %>
+            </h1>
+        </header>
+
+        <div class="cuerpo">
+            <% if (hay('descripcion_principal', 'descripcion')) { %>
+            <section class="descripcion" data-seccion="descripcion">
+                <h2>Descripción general</h2>
+                <div>
+                    <%- campo('descripcion_principal', 'descripcion-principal', 'Qué es, en una o dos frases', true) %>
+                    <%- campo('descripcion', 'descripcion-detalle', 'Cómo funciona, en pocas líneas', true) %>
+                </div>
+            </section>
+            <% } %>
+
+            <% if (hay('pasos', 'circuito')) { %>
+            <% if (editar) { %><button type="button" class="agregar" id="agregarCircuito"<%= sinCircuito ? '' : ' hidden' %>>+ Agregar circuito</button><% } %>
+            <section class="circuito" id="circuito" data-seccion="circuito"<%= editar && sinCircuito ? ' hidden' : '' %>>
+                <% if (editar) { %><button type="button" class="quitar" id="quitarCircuito" title="Quitar circuito" aria-label="Quitar circuito">×</button><% } %>
+                <ol class="pasos" data-lista="pasos"><%- items('pasos') %></ol>
+                <%- agregar('pasos', 'Agregar paso') %>
+                <% if (hay('circuito')) { %>
+                <div class="circuito-texto"><strong>Circuito:</strong> <%- campo('circuito', 'circuito-detalle', 'Explicación del circuito', true) %></div>
+                <% } %>
+            </section>
+            <% } %>
+
+            <div class="columnas">
+                <% if (hay('alcance', 'alcance_intro')) { %>
+                <section data-seccion="alcance">
+                    <div class="columna-titulo">
+                        <h2>Alcance</h2>
+                        <%- campo('alcance_intro', 'alcance-intro', 'Bajada (opcional)') %>
+                    </div>
+                    <ul class="alcance" data-lista="alcance"><%- items('alcance') %></ul>
+                    <%- agregar('alcance', 'Agregar ítem') %>
+                </section>
+                <% } %>
+                <% if (hay('ventajas')) { %>
+                <section data-seccion="ventajas">
+                    <div class="columna-titulo"><h2>Ventajas esperadas</h2></div>
+                    <ol class="ventajas" data-lista="ventajas"><%- items('ventajas') %></ol>
+                    <%- agregar('ventajas', 'Agregar ventaja') %>
+                </section>
+                <% } %>
+            </div>
+
+            <% if (hay('interesados')) { %>
+            <section class="interesados" data-seccion="interesados">
+                <h2>Partes interesadas</h2>
+                <ul data-lista="interesados"><%- items('interesados') %></ul>
+                <%- agregar('interesados', 'Agregar') %>
+            </section>
+            <% } %>
+        </div>
+
+        <footer class="pie">
+            <span>Este documento resume los aspectos clave del desarrollo. Para mayor detalle consulte la especificación funcional.</span>
+            <strong>mercap</strong>
+        </footer>
+    </main>
+
+    <% if (editar) { %>
+        <% ['pasos', 'alcance', 'ventajas', 'interesados'].forEach(lista => { %>
+        <template id="nuevo-<%= lista %>"><%- include('../partials/one-pager-item', { lista, item: ['pasos', 'interesados'].includes(lista) ? '' : {}, editar }) %></template>
+        <% }) %>
+        <script>const URL_ONE_PAGER = <%- JSON.stringify(urlDetalle + '/one-pager').replace(/</g, '\\u003c') %>;</script>
+        <script src="/js/one-pager.js?v=<%= Date.now() %>"></script>
+    <% } else { %>
+        <script>
+            // Carta a 96 dpi: 1056 px de alto
+            document.fonts.ready.then(() => {
+                if (document.getElementById('hoja').offsetHeight > 1057) {
+                    document.getElementById('aviso').textContent = 'No entra en una hoja: acortá algún texto o quitá un ítem.';
+                }
+            });
+        </script>
+    <% } %>
+</body>
+</html>

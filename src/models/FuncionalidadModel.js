@@ -16,12 +16,14 @@ class FuncionalidadModel {
                     f.seccion,
                     f.descripcion,
                     f.monto,
+                    op.redmine_id IS NOT NULL AS tiene_one_pager,
                     s.origen, s.facturacion, s.facturacion_potencial,
                     s.impacto_cliente, s.esfuerzo, s.incertidumbre, s.riesgo,
                     s.score_calculado
                 FROM v_funcionalidades_completas v
                 LEFT JOIN funcionalidades f ON v.redmine_id = f.redmine_id
                 LEFT JOIN score s ON v.redmine_id = s.funcionalidad_id
+                LEFT JOIN one_pagers op ON v.redmine_id = op.redmine_id
                 ${JOIN_SPONSOR}
                 WHERE 1=1
             `;
@@ -113,6 +115,7 @@ class FuncionalidadModel {
                     f.seccion,
                     f.descripcion,
                     f.monto,
+                    op.redmine_id IS NOT NULL AS tiene_one_pager,
                     s.origen, s.facturacion, s.facturacion_potencial,
                     s.impacto_cliente, s.esfuerzo, s.incertidumbre, s.riesgo,
                     s.score_calculado,
@@ -122,6 +125,7 @@ class FuncionalidadModel {
                 FROM v_funcionalidades_completas v
                 LEFT JOIN funcionalidades f ON v.redmine_id = f.redmine_id
                 LEFT JOIN score s ON v.redmine_id = s.funcionalidad_id
+                LEFT JOIN one_pagers op ON v.redmine_id = op.redmine_id
                 ${JOIN_SPONSOR}
                 WHERE v.redmine_id = $1
             `;

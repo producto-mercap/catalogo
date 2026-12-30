@@ -99,6 +99,13 @@
                                     </svg>
                                     <span id="btnEditarTexto">Editar</span>
                                 </button>
+                                <%# Sale de la ventana del listado: la hoja se edita a pantalla completa -%>
+                                <a href="/funcionalidades/<%= encodeURIComponent(funcionalidad.redmine_id) %>/one-pager/editar" target="_top" class="button button-secondary" style="text-decoration: none;" onclick="return !modoEdicion || confirm('Hay cambios sin guardar. ¿Salir igual?')">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 12h8v2H8zm0 4h8v2H8z"/>
+                                    </svg>
+                                    <span><%= funcionalidad.tiene_one_pager ? 'Editar' : 'Agregar' %> one pager</span>
+                                </a>
                                 <button onclick="irAEvaluar()" class="button">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>

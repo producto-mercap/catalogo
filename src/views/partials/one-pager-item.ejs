@@ -1,0 +1,19 @@
+<%# Un ítem de las listas del one pager. Parámetros: lista (pasos, alcance, ventajas, interesados), item, editar -%>
+<% const campo = (nombre, clase, ayuda, valor, renglones) => include('one-pager-campo', { editar, campo: nombre, clase, ayuda, valor, renglones }); -%>
+<li class="<%= lista === 'pasos' && /^unitrade$/i.test(item) ? 'es-unitrade' : '' %>">
+<% if (lista === 'pasos') { -%>
+    <%- campo('valor', 'paso', 'Paso', item) %>
+<% } else if (lista === 'interesados') { -%>
+    <%- campo('valor', 'area', 'Área', item) %>
+<% } else if (lista === 'alcance') { -%>
+    <div class="alcance-titulo">
+        <%- campo('titulo', 'item-titulo', 'Título', item.titulo) %>
+        <%- campo('ruta', 'ruta', 'Menú (opcional)', item.ruta) %>
+    </div>
+    <%- campo('texto', 'item-texto', 'Qué incluye', item.texto, true) %>
+<% } else { -%>
+    <%- campo('titulo', 'item-titulo', 'Ventaja', item.titulo) %>
+    <%- campo('texto', 'item-texto', 'En qué beneficia al cliente', item.texto, true) %>
+<% } -%>
+<% if (editar) { %><button type="button" class="quitar" title="Quitar" aria-label="Quitar">×</button><% } %>
+</li>

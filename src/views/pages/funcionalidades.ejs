@@ -47,7 +47,7 @@
                     </div>
                 <% } else if (vista === 'lista') { %>
                     <!-- Vista de Lista -->
-                    <div class="list-view">
+                    <div class="list-view funcionalidades">
                         <div class="list-header">
                             <div onclick="ordenar('sponsor')" style="cursor: pointer;" data-sort="sponsor">
                                 Sponsor
@@ -79,6 +79,7 @@
                                     <path d="M7 10l5 5 5-5z"/>
                                 </svg>
                             </div>
+                            <div class="desktop-only one-pager-celda">One pager</div>
                             <div onclick="ordenar('score_total')" style="cursor: pointer;" data-sort="score_total" class="<%= (typeof filtros !== 'undefined' && (!filtros.orden || filtros.orden === 'score_total')) ? 'sorted' : '' %>">
                                 Score
                                 <svg class="sort-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
@@ -127,6 +128,13 @@
                                         </a>
                                     <% } else { %>
                                         -
+                                    <% } %>
+                                </div>
+                                <div class="desktop-only one-pager-celda">
+                                    <% if (func.tiene_one_pager) { %>
+                                        <a href="/funcionalidades/<%= encodeURIComponent(func.redmine_id) %>/one-pager" target="_blank" title="Ver one pager" aria-label="Ver one pager de <%= tituloMostrar %>">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 12h8v2H8zm0 4h8v2H8z"/></svg>
+                                        </a>
                                     <% } %>
                                 </div>
                                 <div>

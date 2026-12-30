@@ -55,6 +55,7 @@ catalogo/
 │   │   └── database.js           # Configuración de pool de conexiones PostgreSQL
 │   ├── controllers/              # Lógica de negocio por módulo
 │   │   ├── funcionalidadesController.js
+│   │   ├── onePagerController.js
 │   │   ├── scoreController.js
 │   │   ├── mapaController.js
 │   │   ├── proyectosInternosController.js
@@ -62,6 +63,7 @@ catalogo/
 │   │   └── ideasMejorasController.js
 │   ├── models/                   # Modelos de datos
 │   │   ├── FuncionalidadModel.js
+│   │   ├── OnePagerModel.js
 │   │   ├── ScoreModel.js
 │   │   ├── MapaModel.js
 │   │   ├── ProyectosInternosModel.js
@@ -98,6 +100,7 @@ catalogo/
 │       ├── pages/
 │       │   ├── funcionalidades.ejs
 │       │   ├── funcionalidad-detalle.ejs
+│       │   ├── one-pager.ejs          # Hoja para marketing: vista, edición e impresión
 │       │   ├── score.ejs
 │       │   ├── mapa.ejs
 │       │   ├── configuracion.ejs      # Color de tag y nombres en Redmine de cada cliente (solo admin, /configuracion)
@@ -113,6 +116,7 @@ catalogo/
 │           ├── topbar.ejs         # Buscador y botón de sincronizar
 │           └── vista-toggle.ejs   # Lista / tarjetas
 ├── scripts/                      # Scripts auxiliares
+├── sql/                          # Tablas nuevas, para ejecutar antes de desplegar
 ├── package.json
 ├── vercel.json                   # Configuración Vercel
 └── .env                          # Variables de entorno (no versionado)
@@ -128,6 +132,20 @@ catalogo/
   - La ventana muestra en un iframe la misma página de detalle. `sidebar.ejs` le agrega la clase `en-ventana`, que oculta el menú, el buscador y "Volver".
   - La URL del detalle queda en la barra: Atrás cierra, y recargar o compartir abre la página completa.
   - Si la página de adentro vuelve al listado (guardar, evaluar, eliminar), la ventana se cierra y se actualizan las filas.
+
+### One pager
+
+Hoja carta para marketing, con el diseño del PDF que ya usaban. Una por funcionalidad, opcional.
+
+- **Listado**: la columna "One pager" muestra un ícono solo si la funcionalidad tiene uno (desde 769 px de ancho).
+- **Rutas**: `GET /funcionalidades/:id/one-pager` (vista), `GET /funcionalidades/:id/one-pager/editar`, y `PUT` y `DELETE /funcionalidades/:id/one-pager`. Puede editar cualquier usuario con sesión, igual que el detalle.
+- **Edición**: `one-pager.ejs` es la misma plantilla en los dos modos. Con `editar`, cada texto es un `contenteditable` y `public/js/one-pager.js` junta todo al guardar.
+- **Formato fijo**: el último paso del circuito va en naranja y el que se llama "UniTrade", en azul. Los dos primeros ítems de alcance van como tarjetas. En pasos y títulos de alcance, lo que está entre paréntesis sale más liviano.
+- **Circuito opcional**: la cruz lo quita y "+ Agregar circuito" lo repone. Sin circuito, `pasos` y `circuito` se guardan vacíos y la vista no muestra la sección.
+- **Validación**: `seccionesIncompletas()` no deja guardar con una sección vacía o un ítem a medio llenar, y la hoja marca en rojo lo que falta. Los ítems totalmente vacíos se descartan.
+- **Restablecer**: `DELETE /funcionalidades/:id/one-pager` borra lo guardado (pide confirmación, no se puede deshacer). El editor vuelve al template y el ícono desaparece del listado.
+- **Partes interesadas**: un one pager nuevo arranca con las de su sección, definidas en `INTERESADOS_POR_SECCION` (`onePagerController.js`).
+- **PDF**: se genera con la impresión del navegador. Si el contenido no entra en una hoja, la vista lo avisa.
 
 ### Flujo de Datos
 
@@ -562,6 +580,17 @@ La API key no va en la URL: viaja en el header `X-Redmine-API-Key`.
 - Los datos de Redmine (`titulo`, `cliente`, `fecha_creacion`, etc.) **NO se guardan aquí**
 - Se obtienen desde `redmine_funcionalidades` mediante JOIN
 - Los campos editables **SIEMPRE persisten** (no se sobrescriben en sincronización)
+
+#### Tabla: `one_pagers`
+
+**Origen**: Carga manual desde el detalle de la funcionalidad
+
+**Columnas**:
+- `redmine_id` (TEXT, PRIMARY KEY) - Funcionalidad a la que pertenece
+- `contenido` (JSONB) - Textos y listas de la hoja
+- `created_at`, `updated_at` (TIMESTAMP)
+
+**⚠️ IMPORTANTE**: hay que crearla con `sql/one_pagers.sql` antes de desplegar, porque el listado y el detalle de funcionalidades la consultan.
 
 #### Tabla: `proyectos_internos`
 
